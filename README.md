@@ -1,4 +1,4 @@
-# Pauhu client
+# Pauhu Post-Quantum Cryptography
 
 Post-quantum key encapsulation and signatures through an open library.
 
@@ -8,3 +8,5 @@ Post-quantum key encapsulation and signatures through an open library.
 - MCP clients: [server.json](server.json) (remote, header `Authorization: Bearer <key>`).
 
 Status: proposed. Licence: Apache-2.0.
+
+Copyright © 2026 Pauhu Ltd. Written and maintained by Pauhu Ltd.
