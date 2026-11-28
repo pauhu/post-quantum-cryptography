@@ -4,7 +4,7 @@ Instructions for AI agents, coding assistants and automated readers of this repo
 
 ## What This Repository Is
 
-Post-quantum key encapsulation and signatures through an open library. It contains instructions only. Nothing here produces a result on its own.
+Proposed: post-quantum key encapsulation and signatures through an open library. Nothing here is a finished cryptographic product; read the status in AGENTS.md before use. It contains instructions only. Nothing here produces a result on its own.
 
 ## Access
 
@@ -22,6 +22,7 @@ Post-quantum key encapsulation and signatures through an open library. It contai
 
 - Guess, probe or reconstruct the backend, or copy its output into a substitute.
 - Commit keys, tokens or personal data.
+- Obtain a developer key on your own, or ask a person to paste or tell you their key. The person sets the key in their own environment.
 
 ## Security
 
