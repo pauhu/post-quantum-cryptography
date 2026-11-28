@@ -10,3 +10,12 @@ Proposed: post-quantum key encapsulation and signatures through an open library.
 Status: proposed. Licence: Apache-2.0.
 
 Copyright © 2026 Pauhu Ltd. Written and maintained by Pauhu Ltd.
+
+## Quickstart
+
+1. Get a free Pauhu developer key at https://pauhu.dev/developer-terms/
+2. Set it in your own shell: `export PAUHU_DEV_KEY=...` (never commit it).
+3. Run one of `bash examples/quickstart.sh`, `node examples/quickstart.mjs` or `python3 examples/quickstart.py`. Each lists the tools the backend offers you.
+4. Connect your AI coding tool with [examples/mcp-config.json](examples/mcp-config.json) or [server.json](server.json).
+
+Without a key the examples stop with a message and the backend returns no answers.
