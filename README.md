@@ -28,7 +28,6 @@ For developers preparing AI applications and devices for post-quantum cryptograp
 
 - `ask`: Cryptography and standards questions.
 - `pauhu_search`: Search reference material.
-- `pauhu_code`: Cryptographic implementation questions.
 - `fetch`: Retrieve source material.
 
 ## Example
