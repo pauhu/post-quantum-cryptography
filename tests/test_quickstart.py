@@ -268,7 +268,7 @@ def test_reply_holding_the_key_prints_nothing_but_the_notice(run, name, text):
 def test_error_reply_holding_the_key_prints_only_the_notice(run):
     tail = '{"jsonrpc":"2.0","id":2,"error":{"code":-1,"message":"k=\\u0070dev_' + KEY[5:] + '"}}'
     s, rc, out, err = run(lambda h, n, b: good(h, n, b, tail))
-    assert rc == 1 and out == "" and err.strip() == LEAK
+    assert rc == 1 and out == "" and "server returned an error (code -1)" in err
     assert KEY not in out + err
 
 
@@ -290,3 +290,19 @@ def test_output_is_valid_json_when_reply_text_looks_like_the_old_marker(run):
     # a reply holding "a***b" or backslashes must still print valid JSON, unmodified
     s, rc, out, err = run(lambda h, n, b: good(h, n, b, _reply_with("a\\\\***\\nb")))
     assert rc == 0 and json.loads(out)[0]["description"] == "a\\***\nb"
+
+
+@pytest.mark.parametrize("cut", [499, 500, 501])
+def test_key_straddling_the_old_error_cut_is_never_printed(run, cut):
+    # the key starts so that the old 500-char cut fell inside it; server error text must not be printed at all
+    pad = "x" * (cut - len('{"code": -7, "message": "') - len(KEY) // 2)
+    tail = '{"jsonrpc":"2.0","id":2,"error":{"code":-7,"message":"%s%s"}}' % (pad, KEY)
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, tail))
+    assert rc == 1 and out == "" and KEY[:-1] not in err and KEY[:20] not in err and "xxxx" not in err
+    assert "server returned an error (code -7)" in err
+
+
+def test_error_text_from_server_not_shown(run):
+    tail = '{"jsonrpc":"2.0","id":2,"error":{"code":-32001,"message":"internal detail"}}'
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, tail))
+    assert rc == 1 and "internal detail" not in err and "(code -32001)" in err

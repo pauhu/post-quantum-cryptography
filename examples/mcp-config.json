@@ -2,7 +2,7 @@
   "mcpServers": {
     "pauhu": {
       "type": "http",
-      "url": "https://mcp.pauhu.ai/mcp",
+      "url": "https://api.pauhu.ai/mcp",
       "headers": { "Authorization": "Bearer ${PAUHU_DEV_KEY}" }
     }
   }

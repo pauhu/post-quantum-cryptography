@@ -6,7 +6,7 @@ Lists the tools the Pauhu demo backend offers. Listing works without a key.
 Answers need a free Pauhu developer key in PAUHU_DEV_KEY; if it is set it is sent as a bearer header."""
 import http.client, json, math, os, re, sys, threading, urllib.error, urllib.request
 
-ENDPOINT = "https://mcp.pauhu.ai/mcp"
+ENDPOINT = "https://api.pauhu.ai/mcp"
 PROTOCOL = "2025-06-18"
 MAX_REPLY = 8 * 1024 * 1024  # bytes
 DEADLINE = 120  # seconds for one whole request
@@ -163,7 +163,9 @@ def parse(text, ctype, want_id, key=""):
     if ("error" in f) == ("result" in f):
         raise McpError("the server reply must hold exactly one of result and error")
     if "error" in f:
-        raise McpError(json.dumps(f["error"])[:500])
+        c = f["error"].get("code") if isinstance(f["error"], dict) else None
+        # server error text is never shown: only the numeric JSON-RPC code
+        raise McpError("server returned an error" + (" (code %d)" % c if type(c) is int and abs(c) < 10**9 else ""))
     if not isinstance(f["result"], dict):
         raise McpError("the server result is not an object")
     return f["result"]

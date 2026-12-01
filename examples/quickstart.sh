@@ -17,7 +17,7 @@ if [ -n "$KEY" ]; then
   [[ "$KEY" =~ ^pdev_[A-Za-z0-9_-]{32,256}$ ]] \
     || { echo "error: PAUHU_DEV_KEY is not a Pauhu developer key (pdev_ then 32 or more letters, digits, - or _). $HELP" >&2; exit 2; }  # fixed text, never echoes the rejected value
 fi
-U=https://mcp.pauhu.ai/mcp
+U=https://api.pauhu.ai/mcp
 if [ -n "${PAUHU_MCP_URL:-}" ] && [ "$PAUHU_MCP_URL" != "$U" ]; then
   [[ "$PAUHU_MCP_URL" =~ ^http://localhost:[0-9]+/ ]] || die "PAUHU_MCP_URL may only point at http://localhost:<port>/ (for tests)" 2
   U=$PAUHU_MCP_URL
@@ -40,7 +40,7 @@ hdr() { tr -d '\r' < "$D/h" | grep -i "^$1:" | tail -n 1 | sed 's/^[^:]*:[[:spac
 # The raw Content-Type never leaves this script: only the fixed selector json or sse goes to the parser.
 kind() { case "$(hdr content-type | tr 'A-Z' 'a-z' | cut -d';' -f1 | tr -d ' \t')" in text/event-stream) echo sse ;; *) echo json ;; esac; }
 status() { case "$CODE" in 200) ;; 3??) die "the server tried to redirect; refused so the key goes to one place only" ;; *) die "HTTP $CODE" ;; esac; }
-parse() { python3 -I "$HERE/quickstart.py" --parse "$1" "$(kind)" < "$D/b"; }  # strict: UTF-8, JSON-RPC, SSE, shapes; key removed
+parse() { python3 -I "$HERE/quickstart.py" --parse "$1" "$(kind)" < "$D/b"; }  # strict: UTF-8, JSON-RPC, SSE, shapes; prints JSON or nothing
 req '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"pauhu-quickstart","version":"0.1.0"}}}'
 status
 PROTO=$(parse 1) || exit 1

@@ -2,7 +2,7 @@
 // Copyright 2026 Pauhu Ltd
 // Pauhu connection quickstart (Node 18+). Lists the tools the Pauhu demo backend offers; listing works without a key.
 // Answers need a free Pauhu developer key in PAUHU_DEV_KEY; if it is set it is sent as a bearer header.
-const ENDPOINT = 'https://mcp.pauhu.ai/mcp';
+const ENDPOINT = 'https://api.pauhu.ai/mcp';
 const PROTOCOL = '2025-06-18';
 const MAX_REPLY = 8 * 1024 * 1024;
 const DEADLINE_MS = 120000;
@@ -110,7 +110,7 @@ const parse = (text, ctype, wantId) => {
   if (found.length !== 1) fail('the server sent no single reply for this request');
   const f = found[0];
   if (('error' in f) === ('result' in f)) fail('the server reply must hold exactly one of result and error');
-  if ('error' in f) fail(JSON.stringify(f.error).slice(0, 500));
+  if ('error' in f) { const c = f.error && f.error.code; fail('server returned an error' + (Number.isInteger(c) && Math.abs(c) < 1e9 ? ' (code ' + c + ')' : '')); }  // server error text is never shown
   if (!f.result || typeof f.result !== 'object' || Array.isArray(f.result)) fail('the server result is not an object');
   return f.result;
 };
