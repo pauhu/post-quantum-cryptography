@@ -4,7 +4,7 @@ Proposed: post-quantum key encapsulation and signatures through an open library.
 
 **Reading this repository is free. Using the Pauhu demo backend needs a free Pauhu developer key.** Get a free Pauhu developer key by signing in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/) (valid 90 days, 50 requests a day reset 00:00 UTC, at most 5 a minute). Requests go to the Pauhu demo backend; without a key it returns no result.
 
-- AI agents: read [AGENTS.md](AGENTS.md).
+- AI assistants: read [AGENTS.md](AGENTS.md).
 - MCP clients: [server.json](server.json) (remote, header `Authorization: Bearer <key>`).
 
 Status: proposed. Licence: Apache-2.0.
@@ -19,6 +19,45 @@ Copyright © 2026 Pauhu Ltd. Written and maintained by Pauhu Ltd.
 4. Connect your AI coding tool with [examples/mcp-config.json](examples/mcp-config.json) or [server.json](server.json).
 
 Without a key the examples stop with a message and the backend returns no answers.
+
+## What It Does
+
+For developers preparing AI applications and devices for post-quantum cryptography. It focuses on key encapsulation and digital signatures. Users can ask about cryptographic standards and implementation requirements. An implementation based on an open cryptographic library is proposed.
+
+## Backend Tools It Uses
+
+- `ask`: Cryptography and standards questions.
+- `pauhu_search`: Search reference material.
+- `pauhu_code`: Cryptographic implementation questions.
+- `fetch`: Retrieve source material.
+
+## Example
+
+What is the difference between ML-KEM and ML-DSA, and when should each be used?
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "ask",
+    "arguments": {
+      "question": "What is the difference between ML-KEM and ML-DSA, and when should each be used?"
+    }
+  }
+}
+```
+
+Arguments are illustrative; run quickstart to see each tool's schema.
+
+## Limits
+
+- Free developer key: 50 requests a day.
+- Cryptographic implementation is proposed.
+- Does not generate or manage cryptographic keys.
+- Does not encrypt or sign data.
+- Does not certify cryptographic implementations.
 
 ## The Pauhu Menu
 
