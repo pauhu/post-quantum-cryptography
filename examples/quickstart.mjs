@@ -6,14 +6,14 @@ const ENDPOINT = 'https://mcp.pauhu.ai/mcp';
 const PROTOCOL = '2025-06-18';
 const MAX_REPLY = 8 * 1024 * 1024;
 const DEADLINE_MS = 120000;
-const KEY_RE = /^[A-Za-z0-9._~+=-]+$/;  // plain characters only: nothing a JSON encoder would escape
+const KEY_RE = /^pdev_[A-Za-z0-9_-]{32,256}$/;  // prefix and alphabet as the backend accepts them; the 32 minimum is this client's own
 const SUPPORTED = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const SID_RE = /^[\x21-\x7e]{1,256}$/;
 const KEY_HELP = 'Answers need a free Pauhu developer key: sign in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/). Set it in your own shell as PAUHU_DEV_KEY.';
 const key = process.env.PAUHU_DEV_KEY || '';
-const redact = (s) => { while (key && s.includes(key)) s = s.split(key).join('***'); return s; };  // the very last step before printing
-const fail = (m, code = 1) => { console.error(redact('error: ' + m)); process.exit(code); };
-if (key && !(KEY_RE.test(key) && /[A-DF-Za-df-z]/.test(key) && !['true', 'false', 'null'].includes(key))) fail('PAUHU_DEV_KEY may only hold letters, digits and . _ ~ + = - , and must hold a letter other than e. ' + KEY_HELP, 2);
+const LEAK = 'reply contained your key; not shown';
+const fail = (m, code = 1) => { const t = 'error: ' + m; console.error(key && t.includes(key) ? LEAK : t); process.exit(code); };
+if (key && !KEY_RE.test(key)) { console.error('error: PAUHU_DEV_KEY is not a Pauhu developer key (pdev_ then 32 or more letters, digits, - or _). ' + KEY_HELP); process.exit(2); }  // fixed text, never echoes the rejected value
 const U = process.env.PAUHU_MCP_URL || ENDPOINT;
 if (U !== ENDPOINT && !/^http:\/\/localhost:\d+\//.test(U)) fail('PAUHU_MCP_URL may only point at http://localhost:<port>/ (for tests)', 2);
 if (!key) console.error('note: no PAUHU_DEV_KEY set; listing tools only. ' + KEY_HELP);
@@ -123,4 +123,6 @@ await post({ jsonrpc: '2.0', method: 'notifications/initialized' }, i.sid || und
 const t = await post({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, i.sid || undefined, proto);
 const tools = parse(t.text, t.ctype, 2).tools;
 if (!Array.isArray(tools) || !tools.every(x => x && typeof x === 'object' && typeof x.name === 'string' && x.name)) fail('the tool list has an unexpected shape');
-console.log(redact(JSON.stringify(tools, null, 2)));
+const outText = JSON.stringify(tools, null, 2);
+if (key && outText.includes(key)) { console.error(LEAK); process.exit(1); }
+console.log(outText);

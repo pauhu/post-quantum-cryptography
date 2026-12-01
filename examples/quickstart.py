@@ -10,8 +10,8 @@ ENDPOINT = "https://mcp.pauhu.ai/mcp"
 PROTOCOL = "2025-06-18"
 MAX_REPLY = 8 * 1024 * 1024  # bytes
 DEADLINE = 120  # seconds for one whole request
-KEY_RE = re.compile(r"[A-Za-z0-9._~+=-]+")  # plain characters only: nothing a JSON encoder would escape
-LITERALS = ("true", "false", "null")
+KEY_RE = re.compile(r"pdev_[A-Za-z0-9_-]{32,256}")  # prefix and alphabet as the backend accepts them; the 32 minimum is this client's own
+LEAK = "reply contained your key; not shown"
 SUPPORTED = ("2025-06-18", "2025-03-26", "2024-11-05")
 SID_RE = re.compile(r"[\x21-\x7e]{1,256}")
 KEY_HELP = ("Answers need a free Pauhu developer key: sign in with GitHub at https://api.pauhu.ai/v1/dev/github/start "
@@ -126,15 +126,17 @@ def check(x):
     return x
 
 
-def redact(s, key):
-    """The very last step before anything is printed: remove the key from the final text."""
-    while key and key in s:
-        s = s.replace(key, "***")
-    return s
+def emit(text, key, err=False):
+    """Print text, or only the fixed leak notice if it holds the key. Nothing is rewritten. True if printed."""
+    if key and key in text:
+        print(LEAK, file=sys.stderr)
+        return False
+    print(text, file=sys.stderr if err else sys.stdout)
+    return True
 
 
 def parse(text, ctype, want_id, key=""):
-    """The one JSON-RPC reply with id want_id, key removed. The body is read as server-sent events
+    """The one JSON-RPC reply with id want_id, validated as sent. The body is read as server-sent events
     only when the Content-Type says so. Raises McpError on an error reply or a malformed one."""
     try:
         if ctype.split(";")[0].strip().lower() == "text/event-stream":
@@ -205,11 +207,11 @@ def parse_mode(argv):
         if want == 1:
             if result.get("protocolVersion") not in SUPPORTED:
                 raise McpError("the server negotiated a protocol version this client does not support")
-            print(redact(result["protocolVersion"], key))
+            return 0 if emit(result["protocolVersion"], key) else 1
         else:
-            print(redact(json.dumps(tools_ok(result), indent=2, ensure_ascii=False), key))
+            return 0 if emit(json.dumps(tools_ok(result), indent=2, ensure_ascii=False), key) else 1
     except McpError as e:
-        print(redact("error: %s" % e, key), file=sys.stderr)
+        emit("error: %s" % e, key, True)
         return 1
     return 0
 
@@ -218,9 +220,8 @@ def main():
     if len(sys.argv) == 4 and sys.argv[1] == "--parse":
         return parse_mode(sys.argv[2:])
     key = os.environ.get("PAUHU_DEV_KEY", "")
-    if key and not (KEY_RE.fullmatch(key) and re.search("[A-DF-Za-df-z]", key) and key not in LITERALS):
-        # a key made of digits, e/E, signs or a JSON literal could appear in a reply as a bare number or literal, which redaction cannot catch
-        print("error: PAUHU_DEV_KEY may only hold letters, digits and . _ ~ + = - , and must hold a letter other than e. " + KEY_HELP, file=sys.stderr)
+    if key and not KEY_RE.fullmatch(key):
+        print("error: PAUHU_DEV_KEY is not a Pauhu developer key (pdev_ then 32 or more letters, digits, - or _). " + KEY_HELP, file=sys.stderr)
         return 2
     url = os.environ.get("PAUHU_MCP_URL") or ENDPOINT
     if url != ENDPOINT and not re.match(r"http://localhost:\d+/", url):
@@ -231,10 +232,9 @@ def main():
     try:
         tools = run(url, key)
     except McpError as e:
-        print(redact("error: %s" % e, key), file=sys.stderr)
+        emit("error: %s" % e, key, True)
         return 1
-    print(redact(json.dumps(tools, indent=2, ensure_ascii=False), key))
-    return 0
+    return 0 if emit(json.dumps(tools, indent=2, ensure_ascii=False), key) else 1
 
 
 if __name__ == "__main__":

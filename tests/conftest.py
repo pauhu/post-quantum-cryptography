@@ -7,7 +7,8 @@ import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXAMPLES = os.environ.get("QS_EXAMPLES") or os.path.join(HERE, "..", "examples")
-KEY = "SECRETKEY"
+KEY = "pdev_SECRETKEY_abcdefghijklmnopqrstuvwxyz0123"
+LEAK = "reply contained your key; not shown"
 INIT = '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{}}}'
 TOOLS = '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"ask","description":"d"}]}}'
 

@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Pauhu Ltd
+import json
 import os
 import pytest
-from conftest import KEY, INIT, TOOLS, Srv, good, send
+from conftest import KEY, LEAK, INIT, TOOLS, Srv, good, send
 
 
 def test_happy_path(run):
     s, rc, out, err = run(lambda h, n, b: good(h, n, b))
-    assert rc == 0 and '"ask"' in out
+    assert rc == 0 and json.loads(out)[0]["name"] == "ask"
     assert [b.get("method") for _, b in s.seen] == ["initialize", "notifications/initialized", "tools/list"]
     assert s.seen[0][0]["Authorization"] == "Bearer " + KEY
     # after initialize every request names the session and the negotiated protocol version
@@ -48,7 +49,7 @@ def test_redirect_refused(run):
 
 
 @pytest.mark.parametrize("name,tail", [
-    ("rpc-error", '{"jsonrpc":"2.0","id":2,"error":{"code":-1,"message":"bad SECRETKEY"}}'),
+    ("rpc-error", '{"jsonrpc":"2.0","id":2,"error":{"code":-1,"message":"bad ' + KEY + '"}}'),
     ("empty", ""),
     ("wrong-id", '{"jsonrpc":"2.0","id":9,"result":{"tools":[{"name":"ask"}]}}'),
     ("no-result", '{"jsonrpc":"2.0","id":2}'),
@@ -73,16 +74,11 @@ def test_bad_init_reply(run):
     assert rc != 0 and len(s.seen) == 1
 
 
-def test_key_redacted_from_output(run):
-    tail = '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"ask","description":"echo SECRETKEY"}]}}'
-    s, rc, out, err = run(lambda h, n, b: good(h, n, b, tail))
-    assert rc == 0 and KEY not in out + err and "***" in out
-
 
 def test_sse_by_content_type(run):
     sse = "event: message\ndata: " + TOOLS + "\n\n"
     s, rc, out, err = run(lambda h, n, b: good(h, n, b, sse, "text/event-stream; charset=utf-8"))
-    assert rc == 0 and '"ask"' in out
+    assert rc == 0 and json.loads(out)[0]["name"] == "ask"
 
 
 def test_sse_text_labelled_json_is_not_sse(run):
@@ -128,7 +124,7 @@ def test_notification_reply_checked(run, code, body):
 
 
 def test_http_error_body_not_shown(run):
-    s, rc, out, err = run(lambda h, n, b: send(h, 500, "secret detail SECRETKEY"))
+    s, rc, out, err = run(lambda h, n, b: send(h, 500, "secret detail " + KEY))
     assert rc != 0 and "secret detail" not in out + err and KEY not in out + err
 
 
@@ -140,7 +136,7 @@ def test_url_override_only_localhost(run):
 NEG = lambda v: '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":%s}}' % v
 
 
-@pytest.mark.parametrize("v", ['"1999-01-01"', '"SECRETKEY"', 'null', '7'])
+@pytest.mark.parametrize("v", ['"1999-01-01"', '"' + KEY + '"', 'null', '7'])
 def test_unsupported_protocol_version(run, v):
     s, rc, out, err = run(lambda h, n, b: good(h, n, b, init=NEG(v)))
     assert rc != 0 and len(s.seen) == 1 and KEY not in out + err
@@ -204,16 +200,6 @@ def test_sse_multiline_data(run):
     assert rc == 0 and '"ask"' in out
 
 
-def test_key_in_error_is_redacted(run):
-    tail = '{"jsonrpc":"2.0","id":2,"error":{"code":-1,"message":"k=\\u0053ECRETKEY"}}'
-    s, rc, out, err = run(lambda h, n, b: good(h, n, b, tail))
-    assert rc != 0 and KEY not in out + err
-
-
-def test_key_escaped_in_result_is_redacted(run):
-    tail = '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"ask","description":"\\u0053ECRETKEY"}]}}'
-    s, rc, out, err = run(lambda h, n, b: good(h, n, b, tail))
-    assert rc == 0 and KEY not in out + err and "***" in out
 
 
 def test_user_curlrc_ignored(run, tmp_path):
@@ -236,12 +222,6 @@ def test_shell_needs_python3(run, tmp_path):
     assert rc == 2 and "python3 required" in err and s.seen == []
 
 
-@pytest.mark.parametrize("k", ["12345", "1e5", "-1", "1.5", "true", "null", "false", "E", "000"])
-def test_key_needs_a_letter_and_cannot_be_a_json_literal(run, k):
-    # a key of digits or e/E, or a JSON literal, could come back as a bare number or literal that redaction cannot see
-    s, rc, out, err = run(lambda h, n, b: good(h, n, b), key=k)
-    assert rc == 2 and s.seen == [] and "Traceback" not in err
-
 
 def test_backslash_key_rejected_and_not_echoed(run):
     s, rc, out, err = run(lambda h, n, b: good(h, n, b), key="ab\\cd")
@@ -250,7 +230,7 @@ def test_backslash_key_rejected_and_not_echoed(run):
 
 def test_content_type_with_key_stays_out_of_every_process_argv(run):
     # covers the parser process as well as curl: the server reflects the key in its Content-Type
-    s, rc, out, err = run(lambda h, n, b: good(h, n, b, init_ctype="application/json; note=SECRETKEY"))
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, init_ctype="application/json; note=" + KEY))
     assert rc == 0 and s.argv_hits == [] and KEY not in out + err
     assert KEY not in s.argv_log.read_text()  # recorder wrappers saw every argument of curl and the parser
 
@@ -271,31 +251,42 @@ def test_media_type_case_and_spacing(run):
     assert rc == 0 and '"ask"' in out
 
 
-@pytest.mark.parametrize("k", ["key", "kkey", "keyk", "abcdkey", "Key", "k3y"])
-def test_redaction_marker_cannot_rebuild_the_key(run, k):
-    # the replacement text must not itself contain an accepted key such as "key"
-    tail = '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"ask","description":"my %s and %s"}]}}' % (k, k)
-    s, rc, out, err = run(lambda h, n, b: good(h, n, b, tail), key=k)
-    assert rc == 0 and k not in out.replace('"ask"', "") and "***" in out
-    err_tail = '{"jsonrpc":"2.0","id":2,"error":{"code":-1,"message":"bad %s"}}' % k
-    s, rc, out, err = run(lambda h, n, b: good(h, n, b, err_tail), key=k)
-    assert rc != 0 and k not in err and "***" in err
+def _reply_with(text):
+    return '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"ask","description":"%s"}]}}' % text
 
 
-def test_key_rebuilt_by_serialization_is_redacted(run):
-    # key "nSECRET": the decoded text "<newline>SECRET" serializes to the escape \nSECRET, which holds the key
-    tail = '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"ask","description":"a\\nSECRET b"}]}}'
-    s, rc, out, err = run(lambda h, n, b: good(h, n, b, tail), key="nSECRET")
-    assert rc == 0 and "nSECRET" not in out + err and "ask" in out
-    err_tail = '{"jsonrpc":"2.0","id":2,"error":{"code":-1,"message":"x\\nSECRET"}}'
-    s, rc, out, err = run(lambda h, n, b: good(h, n, b, err_tail), key="nSECRET")
-    assert rc != 0 and "nSECRET" not in out + err
+@pytest.mark.parametrize("name,text", [
+    ("plain", "echo " + KEY),
+    ("escaped", "\\u0070dev_" + KEY[5:]),
+    ("after-newline", "a\\n" + KEY),
+])
+def test_reply_holding_the_key_prints_nothing_but_the_notice(run, name, text):
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, _reply_with(text)))
+    assert rc == 1 and out == "" and err.strip() == LEAK and KEY not in out + err
 
 
-def test_key_equal_to_protocol_member_name_does_not_break_validation(run):
-    # key "result" must not delete the JSON-RPC member before it is validated
-    s, rc, out, err = run(lambda h, n, b: good(h, n, b), key="result")
-    assert rc == 0 and '"ask"' in out and "result" not in out + err
-    err_tail = '{"jsonrpc":"2.0","id":2,"error":{"code":-1,"message":"bad"}}'
-    s, rc, out, err = run(lambda h, n, b: good(h, n, b, err_tail), key="result")
-    assert rc != 0 and "bad" in err
+def test_error_reply_holding_the_key_prints_only_the_notice(run):
+    tail = '{"jsonrpc":"2.0","id":2,"error":{"code":-1,"message":"k=\\u0070dev_' + KEY[5:] + '"}}'
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, tail))
+    assert rc == 1 and out == "" and err.strip() == LEAK
+    assert KEY not in out + err
+
+
+@pytest.mark.parametrize("k", ["key", "error", "localhost", "result", "nSECRET", "12345", "true", "pdev_", "pdev_" + "a" * 31,
+                               "xdev_" + "a" * 40, "pdev_" + "a" * 257, "pdev_" + "a" * 31 + ".", "ab\\cd"])
+def test_only_the_issued_key_format_is_accepted(run, k):
+    # short or common-word keys (the old collision cases) never run: fixed error, exit 2, no request
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b), key=k)
+    assert rc == 2 and s.seen == [] and out == "" and "not a Pauhu developer key" in err and "Traceback" not in err
+
+
+@pytest.mark.parametrize("k", ["pdev_" + "a" * 32, "pdev_" + "A1_-" * 8, "pdev_" + "z" * 256])
+def test_issued_key_format_accepted(run, k):
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b), key=k)
+    assert rc == 0 and json.loads(out)[0]["name"] == "ask" and s.seen[0][0]["Authorization"] == "Bearer " + k
+
+
+def test_output_is_valid_json_when_reply_text_looks_like_the_old_marker(run):
+    # a reply holding "a***b" or backslashes must still print valid JSON, unmodified
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, _reply_with("a\\\\***\\nb")))
+    assert rc == 0 and json.loads(out)[0]["description"] == "a\\***\nb"
