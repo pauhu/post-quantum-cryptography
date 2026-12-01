@@ -2,7 +2,7 @@
 
 Proposed: post-quantum key encapsulation and signatures through an open library. Nothing here is a finished cryptographic product; read the status in AGENTS.md before use.
 
-**Reading this repository is free. Using the Pauhu demo backend needs a free Pauhu developer key.** Get a free Pauhu developer key by signing in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/) (valid 90 days, 50 requests a day reset 00:00 UTC, at most 5 a minute). Requests go to the Pauhu demo backend; without a key it returns no result.
+**Reading this repository is free. Listing the backend's tools works without a key; getting answers needs a free Pauhu developer key.** Get a free Pauhu developer key by signing in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/) (valid 90 days, 50 requests a day reset 00:00 UTC, at most 5 a minute). Requests go to the Pauhu demo backend; without a key you can list tools but get no answers.
 
 - AI assistants: read [AGENTS.md](AGENTS.md).
 - MCP clients: [server.json](server.json) (remote, header `Authorization: Bearer <key>`).
@@ -14,11 +14,11 @@ Copyright © 2026 Pauhu Ltd. Written and maintained by Pauhu Ltd.
 ## Quickstart
 
 1. Get a free Pauhu developer key by signing in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/)
-2. Set it in your own shell: `export PAUHU_DEV_KEY=...` (never commit it).
-3. Run one of `bash examples/quickstart.sh`, `node examples/quickstart.mjs` or `python3 examples/quickstart.py`. Each lists the tools the backend offers you.
+2. Set it in your own shell without typing it into the command line: `read -rs PAUHU_DEV_KEY && export PAUHU_DEV_KEY` (never commit it, never paste it into a script or a shared log).
+3. Run one of `bash examples/quickstart.sh`, `node examples/quickstart.mjs` or `python3 examples/quickstart.py`. Each lists the tools the backend offers. Without a key they still list tools and say answers need one; with a key they send it as a bearer header. Each checks the reply strictly and stops with a short message on any problem.
 4. Connect your AI coding tool with [examples/mcp-config.json](examples/mcp-config.json) or [server.json](server.json).
 
-Without a key the examples stop with a message and the backend returns no answers.
+Tests: `python3 -m pytest tests` runs all three examples against a local fake server; nothing leaves your machine.
 
 ## What It Does
 

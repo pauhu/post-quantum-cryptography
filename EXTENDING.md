@@ -9,9 +9,9 @@ This repository is a base pack. Fork it and build your own expansion pack on top
 When you redistribute a fork, the Apache License 2.0 (section 4) requires you to:
 
 - include a copy of the `LICENSE` file;
-- keep the copyright, patent, trademark and attribution notices from the source, including the copyright line at the top of each source file;
+- keep, in the source form of your derivative works, the copyright, patent, trademark and attribution notices from the source, excluding notices that do not pertain to any part of the derivative works, including the copyright line at the top of each source file;
 - add a prominent notice to each file you changed, saying that you changed it;
-- include the attribution notices from the `NOTICE` file. You may add your own notices to it.
+- if you distribute a `NOTICE` file, keep its attribution notices in a `NOTICE` text file, in a notice display of your own, or in the documentation or display your derivative works come with, wherever such third-party notices normally appear (the notices inform and do not change the licence). You may add your own notices.
 
 We also ask, as a courtesy, that your README says what your fork changes.
 
@@ -19,7 +19,7 @@ We also ask, as a courtesy, that your README says what your fork changes.
 
 - Your own tools, prompts, data and workflows, in your own folders.
 - Your own client code that calls the Pauhu backend over MCP with your own developer key.
-- Your own tests. Run the examples in `examples/` first to check your key and connection.
+- Your own tests. Run the examples in `examples/` first to check your connection (listing works without a key); `tests/` shows how to test a client against a local fake server.
 
 ## What Stays On The Server
 

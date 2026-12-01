@@ -1,24 +1,82 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Pauhu Ltd
-// Pauhu quickstart (Node 18+): lists the tools the Pauhu demo backend offers you. Needs PAUHU_DEV_KEY.
-const key = process.env.PAUHU_DEV_KEY;
-if (!key) { console.log('Set PAUHU_DEV_KEY first. Get a free Pauhu developer key by signing in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/)'); process.exit(2); }
-const U = 'https://mcp.pauhu.ai/mcp';
-const h = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' };
-const post = async (body, sid) => {
-  const r = await fetch(U, { method: 'POST', headers: sid ? { ...h, 'Mcp-Session-Id': sid } : h, body: JSON.stringify(body) });
-  const text = await r.text();
-  if (!r.ok) { console.error(`HTTP ${r.status}: ${text.slice(0, 500)}`); process.exit(1); }
-  // Server-sent events: each event's data lines joined by newlines form one JSON message. A plain JSON body is one message.
-  const sse = /^(event|data|id|retry):/m.test(text);
-  const msgs = sse ? text.replace(/\r/g, '').split(/\n\n+/).map(ev => ev.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).replace(/^ /, '')).join('\n')).filter(Boolean) : (text.trim() ? [text] : []);
-  for (const m of msgs) {
-    let msg; try { msg = JSON.parse(m); } catch { console.error('Unreadable reply: ' + m.slice(0, 300)); process.exit(1); }
-    for (const x of [msg].flat()) if (x && x.error) { console.error(JSON.stringify(x.error).slice(0, 500)); process.exit(1); }
+// Pauhu connection quickstart (Node 18+). Lists the tools the Pauhu demo backend offers; listing works without a key.
+// Answers need a free Pauhu developer key in PAUHU_DEV_KEY; if it is set it is sent as a bearer header.
+const ENDPOINT = 'https://mcp.pauhu.ai/mcp';
+const PROTOCOL = '2025-06-18';
+const MAX_REPLY = 8 * 1024 * 1024;
+const DEADLINE_MS = 120000;
+const KEY_RE = /^[\x21-\x7e]+$/;
+const SID_RE = /^[\x21-\x7e]{1,256}$/;
+const KEY_HELP = 'Answers need a free Pauhu developer key: sign in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/). Set it in your own shell as PAUHU_DEV_KEY.';
+const key = process.env.PAUHU_DEV_KEY || '';
+const fail = (m, code = 1) => { console.error('error: ' + (key ? m.split(key).join('[key]') : m)); process.exit(code); };
+if (key && !KEY_RE.test(key)) fail('PAUHU_DEV_KEY has characters that cannot go in a header. ' + KEY_HELP, 2);
+const U = process.env.PAUHU_MCP_URL || ENDPOINT;
+if (U !== ENDPOINT && !/^http:\/\/localhost:\d+\//.test(U)) fail('PAUHU_MCP_URL may only point at http://localhost:<port>/ (for tests)', 2);
+if (!key) console.error('note: no PAUHU_DEV_KEY set; listing tools only. ' + KEY_HELP);
+
+const post = async (body, sid, proto) => {
+  const h = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' };
+  if (key) h.Authorization = 'Bearer ' + key;
+  if (sid) h['Mcp-Session-Id'] = sid;
+  if (proto) h['MCP-Protocol-Version'] = proto;
+  let r, raw;
+  try {
+    r = await fetch(U, { method: 'POST', headers: h, body: JSON.stringify(body), redirect: 'manual', signal: AbortSignal.timeout(DEADLINE_MS) });
+    if (r.status >= 300 && r.status < 400) fail('the server tried to redirect; refused so the key goes to one place only');
+    if (!r.ok) fail('HTTP ' + r.status);  // the error body is untrusted and not shown
+    const chunks = []; let n = 0;
+    for await (const c of r.body ?? []) { n += c.length; if (n > MAX_REPLY) fail('the server reply is too large'); chunks.push(c); }
+    raw = Buffer.concat(chunks);
+  } catch (e) {
+    fail(e && e.name === 'TimeoutError' ? 'the server reply took too long' : 'cannot reach the server or the reply broke off');
   }
-  return { r, text };
+  if (body.id === undefined && (r.status !== 202 || raw.length)) fail('the server did not answer the notification with an empty 202');
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(raw); } catch { fail('the server reply is not UTF-8'); }
+  return { sid: r.headers.get('mcp-session-id'), ctype: r.headers.get('content-type') || '', text };
 };
-const init = await post({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'pauhu-quickstart', version: '0.1.0' } } });
-const sid = init.r.headers.get('mcp-session-id') || undefined;
-await post({ jsonrpc: '2.0', method: 'notifications/initialized' }, sid);
-console.log((await post({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, sid)).text);
+
+const LONE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+const scrub = (x) => {
+  if (typeof x === 'string') { if (LONE.test(x)) throw new Error('lone surrogate'); return key ? x.split(key).join('[key]') : x; }
+  if (Array.isArray(x)) return x.map(scrub);
+  if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [scrub(k), scrub(v)]));
+  return x;
+};
+
+const parse = (text, ctype, wantId) => {
+  let msgs;
+  if (ctype.split(';')[0].trim().toLowerCase() === 'text/event-stream') {
+    const t = text.replace(/\r\n?/g, '\n');
+    if (!t.endsWith('\n\n')) fail('incomplete event stream');
+    msgs = t.split('\n\n').map(ev => ev.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).replace(/^ /, '')).join('\n'));
+  } else msgs = [text];
+  const found = [];
+  try {
+    for (const m of msgs.filter(x => x.trim())) {
+      const msg = JSON.parse(m);
+      for (const x of Array.isArray(msg) ? msg : [msg]) {
+        if (!x || typeof x !== 'object' || Array.isArray(x) || x.jsonrpc !== '2.0') fail('the server sent a message that is not JSON-RPC 2.0');
+        if (!('method' in x) && Number.isInteger(x.id) && x.id === wantId) found.push(scrub(x));
+      }
+    }
+  } catch { fail('unreadable reply'); }
+  if (found.length !== 1) fail('the server sent no single reply for this request');
+  const f = found[0];
+  if (('error' in f) === ('result' in f)) fail('the server reply must hold exactly one of result and error');
+  if ('error' in f) fail(JSON.stringify(f.error).slice(0, 500));
+  if (!f.result || typeof f.result !== 'object' || Array.isArray(f.result)) fail('the server result is not an object');
+  return f.result;
+};
+
+const i = await post({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: 'pauhu-quickstart', version: '0.1.0' } } });
+const proto = parse(i.text, i.ctype, 1).protocolVersion;
+if (typeof proto !== 'string' || !KEY_RE.test(proto)) fail('the server sent no usable protocol version');
+if (i.sid !== null && !SID_RE.test(i.sid)) fail('the server sent an unusable session id');
+await post({ jsonrpc: '2.0', method: 'notifications/initialized' }, i.sid || undefined, proto);
+const t = await post({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, i.sid || undefined, proto);
+const tools = parse(t.text, t.ctype, 2).tools;
+if (!Array.isArray(tools) || !tools.every(x => x && typeof x === 'object' && typeof x.name === 'string' && x.name)) fail('the tool list has an unexpected shape');
+console.log(JSON.stringify(tools, null, 2));

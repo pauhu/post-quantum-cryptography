@@ -1,35 +1,201 @@
-"""Pauhu quickstart (Python 3.9+, standard library only): lists the tools the Pauhu demo backend offers you. Needs PAUHU_DEV_KEY."""
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Pauhu Ltd
-import json, os, sys, urllib.error, urllib.request
-key = os.environ.get("PAUHU_DEV_KEY")
-if not key:
-    print("Set PAUHU_DEV_KEY first. Get a free Pauhu developer key by signing in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/)"); sys.exit(2)
-U = "https://mcp.pauhu.ai/mcp"
-H = {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
-def post(body, sid=None):
-    h = dict(H, **({"Mcp-Session-Id": sid} if sid else {}))
+"""Pauhu connection quickstart (Python 3.9+, standard library only).
+
+Lists the tools the Pauhu demo backend offers. Listing works without a key.
+Answers need a free Pauhu developer key in PAUHU_DEV_KEY; if it is set it is sent as a bearer header."""
+import http.client, json, math, os, re, sys, threading, urllib.error, urllib.request
+
+ENDPOINT = "https://mcp.pauhu.ai/mcp"
+PROTOCOL = "2025-06-18"
+MAX_REPLY = 8 * 1024 * 1024  # bytes
+DEADLINE = 120  # seconds for one whole request
+KEY_RE = re.compile(r"[\x21-\x7e]+")
+SID_RE = re.compile(r"[\x21-\x7e]{1,256}")
+KEY_HELP = ("Answers need a free Pauhu developer key: sign in with GitHub at https://api.pauhu.ai/v1/dev/github/start "
+            "(terms: https://pauhu.dev/developer-terms/). Set it in your own shell as PAUHU_DEV_KEY.")
+
+
+class McpError(Exception):
+    pass
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        raise McpError("the server tried to redirect; refused so the key goes to one place only")
+
+
+_open = urllib.request.build_opener(_NoRedirect).open
+
+
+def _read(r, cap):
+    buf = b""
     try:
-        r = urllib.request.urlopen(urllib.request.Request(U, json.dumps(body).encode(), h), timeout=30)
+        while len(buf) <= cap:
+            chunk = r.read(min(65536, cap + 1 - len(buf)))
+            if not chunk:
+                break
+            buf += chunk
+    except (OSError, http.client.HTTPException) as e:
+        raise McpError("the server reply broke off (%s)" % type(e).__name__)
+    if len(buf) > cap:
+        raise McpError("the server reply is too large")
+    if (getattr(r, "length", None) or 0) > 0:
+        raise McpError("the server reply broke off (incomplete)")
+    return buf
+
+
+def _exchange(url, body, key, sid, proto):
+    h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+    if key:
+        h["Authorization"] = "Bearer " + key
+    if sid:
+        h["Mcp-Session-Id"] = sid
+    if proto:
+        h["MCP-Protocol-Version"] = proto
+    data = json.dumps(body, allow_nan=False).encode()
+    try:
+        r = _open(urllib.request.Request(url, data, h), timeout=60)
+    except ValueError:
+        raise McpError("the request could not be built")  # raw text may hold the key
     except urllib.error.HTTPError as e:
-        print(f"HTTP {e.code}: {e.read()[:500].decode(errors='replace')}", file=sys.stderr); sys.exit(1)
-    text = r.read().decode(errors="replace")
-    # Server-sent events: each event's data lines joined by newlines form one JSON message. A plain JSON body is one message.
-    t = text.replace("\r", "")
-    if any(t.startswith(k) or ("\n" + k) in t for k in ("event:", "data:", "id:", "retry:")):
-        msgs = ["\n".join(l[5:][1:] if l[5:6] == " " else l[5:] for l in ev.split("\n") if l.startswith("data:")) for ev in t.split("\n\n")]
-    else:
-        msgs = [t]
-    for m in filter(None, (x.strip() for x in msgs)):
+        raise McpError("HTTP %d" % e.code)  # the error body is untrusted and not shown
+    except http.client.HTTPException as e:
+        raise McpError("the server connection broke off (%s)" % type(e).__name__)
+    except (urllib.error.URLError, OSError) as e:
+        raise McpError("cannot reach the server (%s)" % type(e).__name__)
+    with r:
+        raw = _read(r, MAX_REPLY)
+        if "id" not in body and (r.status != 202 or raw):
+            raise McpError("the server did not answer the notification with an empty 202")
         try:
-            msg = json.loads(m)
-        except ValueError:
-            print("Unreadable reply: " + m[:300], file=sys.stderr); sys.exit(1)
-        for x in msg if isinstance(msg, list) else [msg]:
-            if isinstance(x, dict) and x.get("error"):
-                print(json.dumps(x["error"])[:500], file=sys.stderr); sys.exit(1)
-    return r, text
-r, _ = post({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "pauhu-quickstart", "version": "0.1.0"}}})
-sid = r.headers.get("Mcp-Session-Id")
-post({"jsonrpc": "2.0", "method": "notifications/initialized"}, sid)
-print(post({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, sid)[1])
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            raise McpError("the server reply is not UTF-8")
+        return r.headers.get("Mcp-Session-Id"), (r.headers.get("Content-Type") or ""), text
+
+
+def post(url, body, key, sid=None, proto=None):
+    """One JSON-RPC POST under one whole-request deadline. Returns (session id, content type, text)."""
+    box = {}
+    def work():
+        try:
+            box["ok"] = _exchange(url, body, key, sid, proto)
+        except BaseException as e:
+            box["err"] = e
+    t = threading.Thread(target=work, daemon=True)
+    t.start(); t.join(DEADLINE)
+    if t.is_alive():
+        raise McpError("the server reply took too long")
+    if "err" in box:
+        raise box["err"]
+    return box["ok"]
+
+
+def _bad_const(c):
+    raise ValueError(c)
+
+
+def _float(x):
+    v = float(x)
+    if not math.isfinite(v):
+        raise ValueError(x)
+    return v
+
+
+def _members(pairs):
+    d = dict(pairs)
+    if len(d) != len(pairs):
+        raise ValueError("duplicate member")
+    return d
+
+
+def scrub(x, key):
+    """Remove the key from every decoded string (and object key) of a JSON value."""
+    if isinstance(x, str):
+        x.encode("utf-8")  # a lone surrogate raises UnicodeEncodeError (a ValueError)
+        return x.replace(key, "[key]") if key else x
+    if isinstance(x, list):
+        return [scrub(v, key) for v in x]
+    if isinstance(x, dict):
+        return {scrub(k, key): scrub(v, key) for k, v in x.items()}
+    return x
+
+
+def parse(text, ctype, want_id, key=""):
+    """The one JSON-RPC reply with id want_id, key removed. The body is read as server-sent events
+    only when the Content-Type says so. Raises McpError on an error reply or a malformed one."""
+    try:
+        if ctype.split(";")[0].strip().lower() == "text/event-stream":
+            t = text.replace("\r\n", "\n").replace("\r", "\n")
+            if not t.endswith("\n\n"):
+                raise McpError("incomplete event stream")
+            msgs = ["\n".join(l[6:] if l[5:6] == " " else l[5:] for l in ev.split("\n") if l.startswith("data:"))
+                    for ev in t.split("\n\n")]
+        else:
+            msgs = [text]
+        found = []
+        for m in filter(None, (x.strip() for x in msgs)):
+            msg = json.loads(m, parse_constant=_bad_const, parse_float=_float, object_pairs_hook=_members)
+            for x in msg if isinstance(msg, list) else [msg]:
+                if not isinstance(x, dict) or x.get("jsonrpc") != "2.0":
+                    raise McpError("the server sent a message that is not JSON-RPC 2.0")
+                if "method" not in x and type(x.get("id")) is int and x["id"] == want_id:
+                    found.append(scrub(x, key))
+    except (ValueError, RecursionError):
+        raise McpError("unreadable reply")
+    if len(found) != 1:
+        raise McpError("the server sent no single reply for this request")
+    f = found[0]
+    if ("error" in f) == ("result" in f):
+        raise McpError("the server reply must hold exactly one of result and error")
+    if "error" in f:
+        raise McpError(json.dumps(f["error"])[:500])
+    if not isinstance(f["result"], dict):
+        raise McpError("the server result is not an object")
+    return f["result"]
+
+
+def tools_ok(result):
+    t = result.get("tools")
+    if not isinstance(t, list) or not all(isinstance(x, dict) and isinstance(x.get("name"), str) and x["name"] for x in t):
+        raise McpError("the tool list has an unexpected shape")
+    return t
+
+
+def run(url, key):
+    sid, ctype, text = post(url, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        "protocolVersion": PROTOCOL, "capabilities": {}, "clientInfo": {"name": "pauhu-quickstart", "version": "0.1.0"}}}, key)
+    init = parse(text, ctype, 1, key)
+    proto = init.get("protocolVersion")
+    if not isinstance(proto, str) or not KEY_RE.fullmatch(proto):
+        raise McpError("the server sent no usable protocol version")
+    if sid is not None and not SID_RE.fullmatch(sid):
+        raise McpError("the server sent an unusable session id")
+    post(url, {"jsonrpc": "2.0", "method": "notifications/initialized"}, key, sid, proto)
+    _, ctype, text = post(url, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, key, sid, proto)
+    return tools_ok(parse(text, ctype, 2, key))
+
+
+def main():
+    key = os.environ.get("PAUHU_DEV_KEY", "")
+    if key and not KEY_RE.fullmatch(key):
+        print("error: PAUHU_DEV_KEY has characters that cannot go in a header. " + KEY_HELP, file=sys.stderr)
+        return 2
+    url = os.environ.get("PAUHU_MCP_URL") or ENDPOINT
+    if url != ENDPOINT and not re.match(r"http://localhost:\d+/", url):
+        print("error: PAUHU_MCP_URL may only point at http://localhost:<port>/ (for tests)", file=sys.stderr)
+        return 2
+    if not key:
+        print("note: no PAUHU_DEV_KEY set; listing tools only. " + KEY_HELP, file=sys.stderr)
+    try:
+        tools = run(url, key)
+    except McpError as e:
+        print("error: %s" % str(e).replace(key, "[key]") if key else "error: %s" % e, file=sys.stderr)
+        return 1
+    print(json.dumps(tools, indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
