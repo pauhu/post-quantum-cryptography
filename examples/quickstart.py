@@ -112,16 +112,25 @@ def _members(pairs):
     return d
 
 
-def scrub(x, key):
-    """Remove the key from every decoded string (and object key) of a JSON value."""
+def check(x):
+    """Validate decoded strings and object keys (a lone surrogate raises ValueError); returns x unchanged."""
     if isinstance(x, str):
-        x.encode("utf-8")  # a lone surrogate raises UnicodeEncodeError (a ValueError)
-        return x.replace(key, "***") if key else x
-    if isinstance(x, list):
-        return [scrub(v, key) for v in x]
-    if isinstance(x, dict):
-        return {scrub(k, key): scrub(v, key) for k, v in x.items()}
+        x.encode("utf-8")
+    elif isinstance(x, list):
+        for v in x:
+            check(v)
+    elif isinstance(x, dict):
+        for k, v in x.items():
+            check(k)
+            check(v)
     return x
+
+
+def redact(s, key):
+    """The very last step before anything is printed: remove the key from the final text."""
+    while key and key in s:
+        s = s.replace(key, "***")
+    return s
 
 
 def parse(text, ctype, want_id, key=""):
@@ -143,7 +152,7 @@ def parse(text, ctype, want_id, key=""):
                 if not isinstance(x, dict) or x.get("jsonrpc") != "2.0":
                     raise McpError("the server sent a message that is not JSON-RPC 2.0")
                 if "method" not in x and type(x.get("id")) is int and x["id"] == want_id:
-                    found.append(scrub(x, key))
+                    found.append(check(x))
     except (ValueError, RecursionError):
         raise McpError("unreadable reply")
     if len(found) != 1:
@@ -196,11 +205,11 @@ def parse_mode(argv):
         if want == 1:
             if result.get("protocolVersion") not in SUPPORTED:
                 raise McpError("the server negotiated a protocol version this client does not support")
-            print(result["protocolVersion"])
+            print(redact(result["protocolVersion"], key))
         else:
-            print(json.dumps(tools_ok(result), indent=2, ensure_ascii=False))
+            print(redact(json.dumps(tools_ok(result), indent=2, ensure_ascii=False), key))
     except McpError as e:
-        print("error: " + str(e).replace(key, "***") if key else "error: %s" % e, file=sys.stderr)
+        print(redact("error: %s" % e, key), file=sys.stderr)
         return 1
     return 0
 
@@ -222,9 +231,9 @@ def main():
     try:
         tools = run(url, key)
     except McpError as e:
-        print("error: %s" % str(e).replace(key, "***") if key else "error: %s" % e, file=sys.stderr)
+        print(redact("error: %s" % e, key), file=sys.stderr)
         return 1
-    print(json.dumps(tools, indent=2, ensure_ascii=False))
+    print(redact(json.dumps(tools, indent=2, ensure_ascii=False), key))
     return 0
 
 

@@ -11,7 +11,8 @@ const SUPPORTED = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const SID_RE = /^[\x21-\x7e]{1,256}$/;
 const KEY_HELP = 'Answers need a free Pauhu developer key: sign in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/). Set it in your own shell as PAUHU_DEV_KEY.';
 const key = process.env.PAUHU_DEV_KEY || '';
-const fail = (m, code = 1) => { console.error('error: ' + (key ? m.split(key).join('***') : m)); process.exit(code); };
+const redact = (s) => { while (key && s.includes(key)) s = s.split(key).join('***'); return s; };  // the very last step before printing
+const fail = (m, code = 1) => { console.error(redact('error: ' + m)); process.exit(code); };
 if (key && !(KEY_RE.test(key) && /[A-DF-Za-df-z]/.test(key) && !['true', 'false', 'null'].includes(key))) fail('PAUHU_DEV_KEY may only hold letters, digits and . _ ~ + = - , and must hold a letter other than e. ' + KEY_HELP, 2);
 const U = process.env.PAUHU_MCP_URL || ENDPOINT;
 if (U !== ENDPOINT && !/^http:\/\/localhost:\d+\//.test(U)) fail('PAUHU_MCP_URL may only point at http://localhost:<port>/ (for tests)', 2);
@@ -40,10 +41,10 @@ const post = async (body, sid, proto) => {
 };
 
 const LONE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
-const scrub = (x) => {
-  if (typeof x === 'string') { if (LONE.test(x)) throw new Error('lone surrogate'); return key ? x.split(key).join('***') : x; }
-  if (Array.isArray(x)) return x.map(scrub);
-  if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [scrub(k), scrub(v)]));
+const check = (x) => {
+  if (typeof x === 'string') { if (LONE.test(x)) throw new Error('lone surrogate'); }
+  else if (Array.isArray(x)) x.forEach(check);
+  else if (x && typeof x === 'object') for (const [k, v] of Object.entries(x)) { check(k); check(v); }
   return x;
 };
 
@@ -102,7 +103,7 @@ const parse = (text, ctype, wantId) => {
       const msg = strictParse(m);
       for (const x of Array.isArray(msg) ? msg : [msg]) {
         if (!x || typeof x !== 'object' || Array.isArray(x) || x.jsonrpc !== '2.0') fail('the server sent a message that is not JSON-RPC 2.0');
-        if (!('method' in x) && Number.isInteger(x.id) && x.id === wantId) found.push(scrub(x));
+        if (!('method' in x) && Number.isInteger(x.id) && x.id === wantId) found.push(check(x));
       }
     }
   } catch { fail('unreadable reply'); }
@@ -122,4 +123,4 @@ await post({ jsonrpc: '2.0', method: 'notifications/initialized' }, i.sid || und
 const t = await post({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, i.sid || undefined, proto);
 const tools = parse(t.text, t.ctype, 2).tools;
 if (!Array.isArray(tools) || !tools.every(x => x && typeof x === 'object' && typeof x.name === 'string' && x.name)) fail('the tool list has an unexpected shape');
-console.log(JSON.stringify(tools, null, 2));
+console.log(redact(JSON.stringify(tools, null, 2)));

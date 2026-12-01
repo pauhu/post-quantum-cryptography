@@ -12,7 +12,7 @@ if ! command -v python3 >/dev/null 2>&1; then echo "error: python3 required (it 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 KEY="${PAUHU_DEV_KEY:-}"
 HELP="Answers need a free Pauhu developer key: sign in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/). Set it in your own shell as PAUHU_DEV_KEY."
-die() { local m="$1"; [ -n "$KEY" ] && m="${m//"$KEY"/***}"; echo "error: $m" >&2; exit "${2:-1}"; }
+die() { local m="$1"; if [ -n "$KEY" ]; then while [[ "$m" == *"$KEY"* ]]; do m="${m//"$KEY"/***}"; done; fi; echo "error: $m" >&2; exit "${2:-1}"; }
 if [ -n "$KEY" ]; then
   [[ "$KEY" =~ ^[A-Za-z0-9._~+=-]+$ && "$KEY" =~ [A-DF-Za-df-z] && "$KEY" != true && "$KEY" != false && "$KEY" != null ]] \
     || die "PAUHU_DEV_KEY may only hold letters, digits and . _ ~ + = - , and must hold a letter other than e. $HELP" 2

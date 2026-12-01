@@ -280,3 +280,22 @@ def test_redaction_marker_cannot_rebuild_the_key(run, k):
     err_tail = '{"jsonrpc":"2.0","id":2,"error":{"code":-1,"message":"bad %s"}}' % k
     s, rc, out, err = run(lambda h, n, b: good(h, n, b, err_tail), key=k)
     assert rc != 0 and k not in err and "***" in err
+
+
+def test_key_rebuilt_by_serialization_is_redacted(run):
+    # key "nSECRET": the decoded text "<newline>SECRET" serializes to the escape \nSECRET, which holds the key
+    tail = '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"ask","description":"a\\nSECRET b"}]}}'
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, tail), key="nSECRET")
+    assert rc == 0 and "nSECRET" not in out + err and "ask" in out
+    err_tail = '{"jsonrpc":"2.0","id":2,"error":{"code":-1,"message":"x\\nSECRET"}}'
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, err_tail), key="nSECRET")
+    assert rc != 0 and "nSECRET" not in out + err
+
+
+def test_key_equal_to_protocol_member_name_does_not_break_validation(run):
+    # key "result" must not delete the JSON-RPC member before it is validated
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b), key="result")
+    assert rc == 0 and '"ask"' in out and "result" not in out + err
+    err_tail = '{"jsonrpc":"2.0","id":2,"error":{"code":-1,"message":"bad"}}'
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, err_tail), key="result")
+    assert rc != 0 and "bad" in err
