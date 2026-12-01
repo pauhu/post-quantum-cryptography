@@ -73,7 +73,16 @@ def run(request, tmp_path):
     made = []
     def go(script, key=KEY, extra_env=None, url=None):
         s = Srv(script); made.append(s)
-        env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "PAUHU_MCP_URL": url or s.url}
+        rec = tmp_path / "rec"; rec.mkdir(exist_ok=True)
+        log = tmp_path / "argv.log"; log.write_text("")
+        for t in ("python3", "curl"):  # recorders: every argument given to a child process lands in the log
+            real = shutil.which(t)
+            if real:
+                w = rec / t
+                w.write_text('#!/bin/sh\nprintf "%s\\n" "$@" >> "' + str(log) + '"\nexec "' + real + '" "$@"\n')
+                w.chmod(0o755)
+        s.argv_log = log
+        env = {"PATH": str(rec) + os.pathsep + os.environ["PATH"], "HOME": str(tmp_path), "PAUHU_MCP_URL": url or s.url}
         if key is not None:
             env["PAUHU_DEV_KEY"] = key
         env.update(extra_env or {})

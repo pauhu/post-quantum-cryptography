@@ -116,7 +116,7 @@ def scrub(x, key):
     """Remove the key from every decoded string (and object key) of a JSON value."""
     if isinstance(x, str):
         x.encode("utf-8")  # a lone surrogate raises UnicodeEncodeError (a ValueError)
-        return x.replace(key, "[key]") if key else x
+        return x.replace(key, "***") if key else x
     if isinstance(x, list):
         return [scrub(v, key) for v in x]
     if isinstance(x, dict):
@@ -200,7 +200,7 @@ def parse_mode(argv):
         else:
             print(json.dumps(tools_ok(result), indent=2, ensure_ascii=False))
     except McpError as e:
-        print("error: " + str(e).replace(key, "[key]") if key else "error: %s" % e, file=sys.stderr)
+        print("error: " + str(e).replace(key, "***") if key else "error: %s" % e, file=sys.stderr)
         return 1
     return 0
 
@@ -222,7 +222,7 @@ def main():
     try:
         tools = run(url, key)
     except McpError as e:
-        print("error: %s" % str(e).replace(key, "[key]") if key else "error: %s" % e, file=sys.stderr)
+        print("error: %s" % str(e).replace(key, "***") if key else "error: %s" % e, file=sys.stderr)
         return 1
     print(json.dumps(tools, indent=2, ensure_ascii=False))
     return 0

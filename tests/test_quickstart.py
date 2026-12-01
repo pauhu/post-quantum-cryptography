@@ -76,7 +76,7 @@ def test_bad_init_reply(run):
 def test_key_redacted_from_output(run):
     tail = '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"ask","description":"echo SECRETKEY"}]}}'
     s, rc, out, err = run(lambda h, n, b: good(h, n, b, tail))
-    assert rc == 0 and KEY not in out + err and "[key]" in out
+    assert rc == 0 and KEY not in out + err and "***" in out
 
 
 def test_sse_by_content_type(run):
@@ -213,7 +213,7 @@ def test_key_in_error_is_redacted(run):
 def test_key_escaped_in_result_is_redacted(run):
     tail = '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"ask","description":"\\u0053ECRETKEY"}]}}'
     s, rc, out, err = run(lambda h, n, b: good(h, n, b, tail))
-    assert rc == 0 and KEY not in out + err and "[key]" in out
+    assert rc == 0 and KEY not in out + err and "***" in out
 
 
 def test_user_curlrc_ignored(run, tmp_path):
@@ -252,6 +252,7 @@ def test_content_type_with_key_stays_out_of_every_process_argv(run):
     # covers the parser process as well as curl: the server reflects the key in its Content-Type
     s, rc, out, err = run(lambda h, n, b: good(h, n, b, init_ctype="application/json; note=SECRETKEY"))
     assert rc == 0 and s.argv_hits == [] and KEY not in out + err
+    assert KEY not in s.argv_log.read_text()  # recorder wrappers saw every argument of curl and the parser
 
 
 def test_header_names_are_case_insensitive(run):
@@ -268,3 +269,14 @@ def test_media_type_case_and_spacing(run):
     sse = "data: " + TOOLS + "\n\n"
     s, rc, out, err = run(lambda h, n, b: good(h, n, b, sse, "Text/Event-Stream ; charset=utf-8"))
     assert rc == 0 and '"ask"' in out
+
+
+@pytest.mark.parametrize("k", ["key", "kkey", "keyk", "abcdkey", "Key", "k3y"])
+def test_redaction_marker_cannot_rebuild_the_key(run, k):
+    # the replacement text must not itself contain an accepted key such as "key"
+    tail = '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"ask","description":"my %s and %s"}]}}' % (k, k)
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, tail), key=k)
+    assert rc == 0 and k not in out.replace('"ask"', "") and "***" in out
+    err_tail = '{"jsonrpc":"2.0","id":2,"error":{"code":-1,"message":"bad %s"}}' % k
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, err_tail), key=k)
+    assert rc != 0 and k not in err and "***" in err
