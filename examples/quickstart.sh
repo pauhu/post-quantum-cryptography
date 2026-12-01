@@ -13,7 +13,10 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 KEY="${PAUHU_DEV_KEY:-}"
 HELP="Answers need a free Pauhu developer key: sign in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/). Set it in your own shell as PAUHU_DEV_KEY."
 die() { local m="$1"; [ -n "$KEY" ] && m="${m//"$KEY"/[key]}"; echo "error: $m" >&2; exit "${2:-1}"; }
-if [ -n "$KEY" ] && ! [[ "$KEY" =~ ^[A-Za-z0-9._~+=-]+$ ]]; then die "PAUHU_DEV_KEY may only hold letters, digits and . _ ~ + = - . $HELP" 2; fi
+if [ -n "$KEY" ]; then
+  [[ "$KEY" =~ ^[A-Za-z0-9._~+=-]+$ && "$KEY" =~ [A-DF-Za-df-z] && "$KEY" != true && "$KEY" != false && "$KEY" != null ]] \
+    || die "PAUHU_DEV_KEY may only hold letters, digits and . _ ~ + = - , and must hold a letter other than e. $HELP" 2
+fi
 U=https://mcp.pauhu.ai/mcp
 if [ -n "${PAUHU_MCP_URL:-}" ] && [ "$PAUHU_MCP_URL" != "$U" ]; then
   [[ "$PAUHU_MCP_URL" =~ ^http://localhost:[0-9]+/ ]] || die "PAUHU_MCP_URL may only point at http://localhost:<port>/ (for tests)" 2
@@ -33,15 +36,17 @@ req() { # $1 = JSON body; leaves $D/h (reply headers), $D/b (reply body) and COD
     -H "@$D/auth" --data-binary "@$D/req" "$U" 2>/dev/null) || die "cannot reach the server, or the reply was too large or too slow"
   [ "$(wc -c < "$D/b")" -le 8388608 ] || die "the server reply is too large"
 }
-ctype() { tr -d '\r' < "$D/h" | sed -n 's/^[Cc]ontent-[Tt]ype:[[:space:]]*//p' | tail -n 1; }
+hdr() { tr -d '\r' < "$D/h" | grep -i "^$1:" | tail -n 1 | sed 's/^[^:]*:[[:space:]]*//' || true; }
+# The raw Content-Type never leaves this script: only the fixed selector json or sse goes to the parser.
+kind() { case "$(hdr content-type | tr 'A-Z' 'a-z' | cut -d';' -f1 | tr -d ' \t')" in text/event-stream) echo sse ;; *) echo json ;; esac; }
 status() { case "$CODE" in 200) ;; 3??) die "the server tried to redirect; refused so the key goes to one place only" ;; *) die "HTTP $CODE" ;; esac; }
-parse() { python3 -I "$HERE/quickstart.py" --parse "$1" "$(ctype)" < "$D/b"; }  # strict: UTF-8, JSON-RPC, SSE, shapes; key removed
+parse() { python3 -I "$HERE/quickstart.py" --parse "$1" "$(kind)" < "$D/b"; }  # strict: UTF-8, JSON-RPC, SSE, shapes; key removed
 req '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"pauhu-quickstart","version":"0.1.0"}}}'
 status
 PROTO=$(parse 1) || exit 1
 [[ "$PROTO" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "the server sent no usable protocol version"
 if tr -d '\r' < "$D/h" | grep -qi '^mcp-session-id:'; then
-  SID=$(tr -d '\r' < "$D/h" | sed -n 's/^[Mm]cp-[Ss]ession-[Ii]d:[[:space:]]*//p' | tail -n 1)
+  SID=$(hdr mcp-session-id)
   [[ "$SID" =~ ^[\!-\~]{1,256}$ ]] || die "the server sent an unusable session id"
 fi
 req '{"jsonrpc":"2.0","method":"notifications/initialized"}'

@@ -11,6 +11,7 @@ PROTOCOL = "2025-06-18"
 MAX_REPLY = 8 * 1024 * 1024  # bytes
 DEADLINE = 120  # seconds for one whole request
 KEY_RE = re.compile(r"[A-Za-z0-9._~+=-]+")  # plain characters only: nothing a JSON encoder would escape
+LITERALS = ("true", "false", "null")
 SUPPORTED = ("2025-06-18", "2025-03-26", "2024-11-05")
 SID_RE = re.compile(r"[\x21-\x7e]{1,256}")
 KEY_HELP = ("Answers need a free Pauhu developer key: sign in with GitHub at https://api.pauhu.ai/v1/dev/github/start "
@@ -182,12 +183,16 @@ def parse_mode(argv):
     """quickstart.sh uses this: read one reply from stdin, print the init protocol version or the tool list."""
     key = os.environ.get("PAUHU_DEV_KEY", "")
     want = int(argv[0])
+    kinds = {"json": "application/json", "sse": "text/event-stream"}
+    if argv[1] not in kinds:
+        print("error: unknown reply kind", file=sys.stderr)
+        return 1
     try:
         try:
             text = sys.stdin.buffer.read().decode("utf-8")
         except UnicodeDecodeError:
             raise McpError("the server reply is not UTF-8")
-        result = parse(text, argv[1], want, key)
+        result = parse(text, kinds[argv[1]], want, key)
         if want == 1:
             if result.get("protocolVersion") not in SUPPORTED:
                 raise McpError("the server negotiated a protocol version this client does not support")
@@ -204,8 +209,9 @@ def main():
     if len(sys.argv) == 4 and sys.argv[1] == "--parse":
         return parse_mode(sys.argv[2:])
     key = os.environ.get("PAUHU_DEV_KEY", "")
-    if key and not KEY_RE.fullmatch(key):
-        print("error: PAUHU_DEV_KEY may only hold letters, digits and . _ ~ + = - . " + KEY_HELP, file=sys.stderr)
+    if key and not (KEY_RE.fullmatch(key) and re.search("[A-DF-Za-df-z]", key) and key not in LITERALS):
+        # a key made of digits, e/E, signs or a JSON literal could appear in a reply as a bare number or literal, which redaction cannot catch
+        print("error: PAUHU_DEV_KEY may only hold letters, digits and . _ ~ + = - , and must hold a letter other than e. " + KEY_HELP, file=sys.stderr)
         return 2
     url = os.environ.get("PAUHU_MCP_URL") or ENDPOINT
     if url != ENDPOINT and not re.match(r"http://localhost:\d+/", url):

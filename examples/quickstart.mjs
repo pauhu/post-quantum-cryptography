@@ -12,7 +12,7 @@ const SID_RE = /^[\x21-\x7e]{1,256}$/;
 const KEY_HELP = 'Answers need a free Pauhu developer key: sign in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/). Set it in your own shell as PAUHU_DEV_KEY.';
 const key = process.env.PAUHU_DEV_KEY || '';
 const fail = (m, code = 1) => { console.error('error: ' + (key ? m.split(key).join('[key]') : m)); process.exit(code); };
-if (key && !KEY_RE.test(key)) fail('PAUHU_DEV_KEY may only hold letters, digits and . _ ~ + = - . ' + KEY_HELP, 2);
+if (key && !(KEY_RE.test(key) && /[A-DF-Za-df-z]/.test(key) && !['true', 'false', 'null'].includes(key))) fail('PAUHU_DEV_KEY may only hold letters, digits and . _ ~ + = - , and must hold a letter other than e. ' + KEY_HELP, 2);
 const U = process.env.PAUHU_MCP_URL || ENDPOINT;
 if (U !== ENDPOINT && !/^http:\/\/localhost:\d+\//.test(U)) fail('PAUHU_MCP_URL may only point at http://localhost:<port>/ (for tests)', 2);
 if (!key) console.error('note: no PAUHU_DEV_KEY set; listing tools only. ' + KEY_HELP);

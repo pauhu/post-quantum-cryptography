@@ -46,19 +46,19 @@ class Srv:
         self.httpd.shutdown(); self.httpd.server_close()
 
 
-def send(h, code, data, ctype="application/json", extra=(("Mcp-Session-Id", "s1"),)):
+def send(h, code, data, ctype="application/json", extra=(("Mcp-Session-Id", "s1"),), ctype_name="Content-Type"):
     if isinstance(data, str):
         data = data.encode()
     h.send_response(code)
-    h.send_header("Content-Type", ctype); h.send_header("Content-Length", str(len(data)))
+    h.send_header(ctype_name, ctype); h.send_header("Content-Length", str(len(data)))
     for k, v in extra:
         h.send_header(k, v)
     h.end_headers(); h.wfile.write(data)
 
 
-def good(h, n, body, tail=TOOLS, ctype="application/json", init=INIT):
+def good(h, n, body, tail=TOOLS, ctype="application/json", init=INIT, init_ctype="application/json"):
     if n == 1:
-        send(h, 200, init)
+        send(h, 200, init, init_ctype)
     elif n == 2:
         send(h, 202, "")
     else:

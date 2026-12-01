@@ -234,3 +234,37 @@ def test_shell_needs_python3(run, tmp_path):
         if w: (bindir / t).symlink_to(w)
     s, rc, out, err = run(lambda h, n, b: good(h, n, b), extra_env={"PATH": str(bindir)})
     assert rc == 2 and "python3 required" in err and s.seen == []
+
+
+@pytest.mark.parametrize("k", ["12345", "1e5", "-1", "1.5", "true", "null", "false", "E", "000"])
+def test_key_needs_a_letter_and_cannot_be_a_json_literal(run, k):
+    # a key of digits or e/E, or a JSON literal, could come back as a bare number or literal that redaction cannot see
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b), key=k)
+    assert rc == 2 and s.seen == [] and "Traceback" not in err
+
+
+def test_backslash_key_rejected_and_not_echoed(run):
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b), key="ab\\cd")
+    assert rc == 2 and s.seen == [] and "ab\\cd" not in out + err
+
+
+def test_content_type_with_key_stays_out_of_every_process_argv(run):
+    # covers the parser process as well as curl: the server reflects the key in its Content-Type
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, init_ctype="application/json; note=SECRETKEY"))
+    assert rc == 0 and s.argv_hits == [] and KEY not in out + err
+
+
+def test_header_names_are_case_insensitive(run):
+    def script(h, n, b):
+        if n == 1: send(h, 200, INIT, extra=(("MCP-SESSION-ID", "s9"),), ctype_name="CONTENT-TYPE")
+        elif n == 2: send(h, 202, "", extra=(("MCP-SESSION-ID", "s9"),))
+        else: send(h, 200, "event: message\ndata: " + TOOLS + "\n\n", "text/event-stream", extra=(("MCP-SESSION-ID", "s9"),), ctype_name="CONTENT-TYPE")
+    s, rc, out, err = run(script)
+    assert rc == 0 and '"ask"' in out
+    assert all(hdr["Mcp-Session-Id"] == "s9" for hdr, _ in s.seen[1:])
+
+
+def test_media_type_case_and_spacing(run):
+    sse = "data: " + TOOLS + "\n\n"
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, sse, "Text/Event-Stream ; charset=utf-8"))
+    assert rc == 0 and '"ask"' in out
