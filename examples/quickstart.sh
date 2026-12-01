@@ -11,7 +11,7 @@ umask 077
 if ! command -v python3 >/dev/null 2>&1; then echo "error: python3 required (it reads the server replies)" >&2; exit 2; fi
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 KEY="${PAUHU_DEV_KEY:-}"
-HELP="Answers need a free Pauhu developer key: sign in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/). Set it in your own shell as PAUHU_DEV_KEY."
+HELP="Answers need a free Pauhu developer key: sign in with GitHub at https://api.pauhu.dev/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/). Set it in your own shell as PAUHU_DEV_KEY."
 die() { local m="error: $1"; if [ -n "$KEY" ] && [[ "$m" == *"$KEY"* ]]; then m="reply contained your key; not shown"; fi; echo "$m" >&2; exit "${2:-1}"; }
 if [ -n "$KEY" ]; then
   [[ "$KEY" =~ ^pdev_[A-Za-z0-9_-]{32,256}$ ]] \

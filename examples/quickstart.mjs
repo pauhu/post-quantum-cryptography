@@ -9,7 +9,7 @@ const DEADLINE_MS = 120000;
 const KEY_RE = /^pdev_[A-Za-z0-9_-]{32,256}$/;  // prefix and alphabet as the backend accepts them; the 32 minimum is this client's own
 const SUPPORTED = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const SID_RE = /^[\x21-\x7e]{1,256}$/;
-const KEY_HELP = 'Answers need a free Pauhu developer key: sign in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/). Set it in your own shell as PAUHU_DEV_KEY.';
+const KEY_HELP = 'Answers need a free Pauhu developer key: sign in with GitHub at https://api.pauhu.dev/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/). Set it in your own shell as PAUHU_DEV_KEY.';
 const key = process.env.PAUHU_DEV_KEY || '';
 const LEAK = 'reply contained your key; not shown';
 const fail = (m, code = 1) => { const t = 'error: ' + m; console.error(key && t.includes(key) ? LEAK : t); process.exit(code); };

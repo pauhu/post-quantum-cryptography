@@ -14,7 +14,7 @@ KEY_RE = re.compile(r"pdev_[A-Za-z0-9_-]{32,256}")  # prefix and alphabet as the
 LEAK = "reply contained your key; not shown"
 SUPPORTED = ("2025-06-18", "2025-03-26", "2024-11-05")
 SID_RE = re.compile(r"[\x21-\x7e]{1,256}")
-KEY_HELP = ("Answers need a free Pauhu developer key: sign in with GitHub at https://api.pauhu.ai/v1/dev/github/start "
+KEY_HELP = ("Answers need a free Pauhu developer key: sign in with GitHub at https://api.pauhu.dev/v1/dev/github/start "
             "(terms: https://pauhu.dev/developer-terms/). Set it in your own shell as PAUHU_DEV_KEY.")
 
 
