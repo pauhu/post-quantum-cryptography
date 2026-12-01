@@ -15,7 +15,7 @@ Copyright © 2026 Pauhu Ltd. Written and maintained by Pauhu Ltd.
 
 1. Get a free Pauhu developer key by signing in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/)
 2. Set it in your own shell without typing it into the command line: `read -rs PAUHU_DEV_KEY && export PAUHU_DEV_KEY` (never commit it, never paste it into a script or a shared log).
-3. Run one of `bash examples/quickstart.sh`, `node examples/quickstart.mjs` or `python3 examples/quickstart.py`. Each lists the tools the backend offers. Without a key they still list tools and say answers need one; with a key they send it as a bearer header. Each checks the reply strictly and stops with a short message on any problem.
+3. Run one of `bash examples/quickstart.sh` (needs curl and python3), `node examples/quickstart.mjs` or `python3 examples/quickstart.py`. Each lists the tools the backend offers. Without a key they still list tools and say answers need one; with a key they send it as a bearer header. Each checks the reply strictly and stops with a short message on any problem.
 4. Connect your AI coding tool with [examples/mcp-config.json](examples/mcp-config.json) or [server.json](server.json).
 
 Tests: `python3 -m pytest tests` runs all three examples against a local fake server; nothing leaves your machine.

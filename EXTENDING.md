@@ -11,7 +11,7 @@ When you redistribute a fork, the Apache License 2.0 (section 4) requires you to
 - include a copy of the `LICENSE` file;
 - keep, in the source form of your derivative works, the copyright, patent, trademark and attribution notices from the source, excluding notices that do not pertain to any part of the derivative works, including the copyright line at the top of each source file;
 - add a prominent notice to each file you changed, saying that you changed it;
-- if you distribute a `NOTICE` file, keep its attribution notices in a `NOTICE` text file, in a notice display of your own, or in the documentation or display your derivative works come with, wherever such third-party notices normally appear (the notices inform and do not change the licence). You may add your own notices.
+- because this repository includes a `NOTICE` file, include a readable copy of the attribution notices in it, leaving out notices that do not pertain to any part of your derivative works, in at least one of: a `NOTICE` text file distributed with your derivative works; your source form or documentation, if provided with them; or a display your derivative works generate, where such third-party notices normally appear. The notices are for information only and do not change the licence. You may add your own notices alongside.
 
 We also ask, as a courtesy, that your README says what your fork changes.
 

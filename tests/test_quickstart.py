@@ -34,6 +34,7 @@ def test_bad_key_charset(run, bad):
     s, rc, out, err = run(lambda h, n, b: good(h, n, b), key=bad)
     assert rc == 2 and s.seen == []
     assert bad not in out + err and "Traceback" not in err
+    assert bad.replace("\\", "") not in out + err or len(bad) < 3
 
 
 def test_redirect_refused(run):
@@ -134,3 +135,102 @@ def test_http_error_body_not_shown(run):
 def test_url_override_only_localhost(run):
     s, rc, out, err = run(lambda h, n, b: good(h, n, b), url="http://example.invalid/mcp")
     assert rc == 2 and s.seen == []
+
+
+NEG = lambda v: '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":%s}}' % v
+
+
+@pytest.mark.parametrize("v", ['"1999-01-01"', '"SECRETKEY"', 'null', '7'])
+def test_unsupported_protocol_version(run, v):
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, init=NEG(v)))
+    assert rc != 0 and len(s.seen) == 1 and KEY not in out + err
+
+
+def test_missing_protocol_version(run):
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, init='{"jsonrpc":"2.0","id":1,"result":{}}'))
+    assert rc != 0 and len(s.seen) == 1
+
+
+def test_older_supported_version_is_sent_back(run):
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, init=NEG('"2025-03-26"')))
+    assert rc == 0 and all(hdr["Mcp-Protocol-Version"] == "2025-03-26" for hdr, _ in s.seen[1:])
+    assert "Mcp-Protocol-Version" not in s.seen[0][0]
+
+
+def test_empty_session_id(run):
+    def script(h, n, b):
+        if n == 1: send(h, 200, INIT, extra=(("Mcp-Session-Id", ""),))
+        else: good(h, n, b)
+    s, rc, out, err = run(script)
+    assert rc != 0 and len(s.seen) == 1
+
+
+def test_no_session_id_is_fine(run):
+    def script(h, n, b):
+        if n == 1: send(h, 200, INIT, extra=())
+        elif n == 2: send(h, 202, "", extra=())
+        else: send(h, 200, TOOLS, extra=())
+    s, rc, out, err = run(script)
+    assert rc == 0 and all("Mcp-Session-Id" not in hdr for hdr, _ in s.seen)
+
+
+def test_reflected_key_as_session_id_stays_out_of_argv(run):
+    def script(h, n, b):
+        if n == 1: send(h, 200, INIT, extra=(("Mcp-Session-Id", KEY),))
+        else: good(h, n, b)
+    s, rc, out, err = run(script)
+    assert s.argv_hits == [] and KEY not in out + err
+
+
+@pytest.mark.parametrize("name,tail", [
+    ("dup-id", '{"jsonrpc":"2.0","id":2,"id":2,"result":{"tools":[{"name":"ask"}]}}'),
+    ("dup-result", '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"ask"}]},"result":{"tools":[]}}'),
+    ("dup-nested", '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"ask","name":"x"}]}}'),
+])
+def test_duplicate_members(run, name, tail):
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, tail))
+    assert rc != 0 and '"ask"' not in out
+
+
+def test_sse_crlf(run):
+    sse = ("event: message\r\ndata: " + TOOLS + "\r\n\r\n")
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, sse, "text/event-stream"))
+    assert rc == 0 and '"ask"' in out
+
+
+def test_sse_multiline_data(run):
+    sse = 'data: {"jsonrpc":"2.0","id":2,\ndata: "result":{"tools":[{"name":"ask"}]}}\n\n'
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, sse, "text/event-stream"))
+    assert rc == 0 and '"ask"' in out
+
+
+def test_key_in_error_is_redacted(run):
+    tail = '{"jsonrpc":"2.0","id":2,"error":{"code":-1,"message":"k=\\u0053ECRETKEY"}}'
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, tail))
+    assert rc != 0 and KEY not in out + err
+
+
+def test_key_escaped_in_result_is_redacted(run):
+    tail = '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"ask","description":"\\u0053ECRETKEY"}]}}'
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b, tail))
+    assert rc == 0 and KEY not in out + err and "[key]" in out
+
+
+def test_user_curlrc_ignored(run, tmp_path):
+    if run.kind != "sh":
+        pytest.skip("curl only")
+    (tmp_path / ".curlrc").write_text('header = "X-From-Curlrc: 1"\n')
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b))
+    assert rc == 0 and all("X-From-Curlrc" not in hdr for hdr, _ in s.seen)
+
+
+def test_shell_needs_python3(run, tmp_path):
+    if run.kind != "sh":
+        pytest.skip("shell only")
+    import shutil
+    bindir = tmp_path / "bin"; bindir.mkdir()
+    for t in ("bash", "curl", "sed", "tr", "cat", "wc", "tail", "mktemp", "rm", "dirname", "grep", "head", "cut", "iconv"):
+        w = shutil.which(t)
+        if w: (bindir / t).symlink_to(w)
+    s, rc, out, err = run(lambda h, n, b: good(h, n, b), extra_env={"PATH": str(bindir)})
+    assert rc == 2 and "python3 required" in err and s.seen == []

@@ -13,8 +13,8 @@ TOOLS = '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"ask","description":
 
 RUNNERS = {
     "py": ([sys.executable, "-I", "quickstart.py"], "bash"),
-    "mjs": (["node", "quickstart.mjs"], "node"),
-    "sh": (["bash", "quickstart.sh"], "curl"),
+    "mjs": ([shutil.which("node") or "node", "quickstart.mjs"], "node"),
+    "sh": ([shutil.which("bash") or "bash", "quickstart.sh"], "curl"),
 }
 
 

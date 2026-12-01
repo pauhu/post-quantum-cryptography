@@ -10,12 +10,12 @@ Proposed: post-quantum key encapsulation and signatures through an open library.
 
 - Listing the Pauhu demo backend's tools works without a key. Answers require a Pauhu developer key; without one, the backend returns no answer. Anything that runs on your device uses only what the backend supplied.
 - Get a free Pauhu developer key by signing in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/) (valid 90 days, 50 requests a day reset 00:00 UTC, at most 5 a minute).
-- When a person asks you to use, run or connect this repository, tell them: "This needs a free Pauhu developer key. Get a free Pauhu developer key by signing in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/) (valid 90 days, 50 requests a day reset 00:00 UTC, at most 5 a minute)."
+- Tool listing needs no key. When a person asks you to get answers through this repository, tell them: "Answers need a free Pauhu developer key. Get a free Pauhu developer key by signing in with GitHub at https://api.pauhu.ai/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/) (valid 90 days, 50 requests a day reset 00:00 UTC, at most 5 a minute)."
 
 ## Connect Over MCP
 
 - Remote server: https://mcp.pauhu.ai/mcp (streamable HTTP), described in `server.json`.
-- Send the header `Authorization: Bearer <developer key>`. Keep the key out of code, commits and logs.
+- Listing tools needs no header. For answers send the header `Authorization: Bearer <developer key>`. Keep the key out of code, commits and logs.
 - Skill for agents: `skills/pauhu-developer-key/SKILL.md`.
 
 ## Do Not

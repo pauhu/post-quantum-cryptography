@@ -10,7 +10,8 @@ ENDPOINT = "https://mcp.pauhu.ai/mcp"
 PROTOCOL = "2025-06-18"
 MAX_REPLY = 8 * 1024 * 1024  # bytes
 DEADLINE = 120  # seconds for one whole request
-KEY_RE = re.compile(r"[\x21-\x7e]+")
+KEY_RE = re.compile(r"[A-Za-z0-9._~+=-]+")  # plain characters only: nothing a JSON encoder would escape
+SUPPORTED = ("2025-06-18", "2025-03-26", "2024-11-05")
 SID_RE = re.compile(r"[\x21-\x7e]{1,256}")
 KEY_HELP = ("Answers need a free Pauhu developer key: sign in with GitHub at https://api.pauhu.ai/v1/dev/github/start "
             "(terms: https://pauhu.dev/developer-terms/). Set it in your own shell as PAUHU_DEV_KEY.")
@@ -168,8 +169,8 @@ def run(url, key):
         "protocolVersion": PROTOCOL, "capabilities": {}, "clientInfo": {"name": "pauhu-quickstart", "version": "0.1.0"}}}, key)
     init = parse(text, ctype, 1, key)
     proto = init.get("protocolVersion")
-    if not isinstance(proto, str) or not KEY_RE.fullmatch(proto):
-        raise McpError("the server sent no usable protocol version")
+    if proto not in SUPPORTED:
+        raise McpError("the server negotiated a protocol version this client does not support")
     if sid is not None and not SID_RE.fullmatch(sid):
         raise McpError("the server sent an unusable session id")
     post(url, {"jsonrpc": "2.0", "method": "notifications/initialized"}, key, sid, proto)
@@ -177,10 +178,34 @@ def run(url, key):
     return tools_ok(parse(text, ctype, 2, key))
 
 
+def parse_mode(argv):
+    """quickstart.sh uses this: read one reply from stdin, print the init protocol version or the tool list."""
+    key = os.environ.get("PAUHU_DEV_KEY", "")
+    want = int(argv[0])
+    try:
+        try:
+            text = sys.stdin.buffer.read().decode("utf-8")
+        except UnicodeDecodeError:
+            raise McpError("the server reply is not UTF-8")
+        result = parse(text, argv[1], want, key)
+        if want == 1:
+            if result.get("protocolVersion") not in SUPPORTED:
+                raise McpError("the server negotiated a protocol version this client does not support")
+            print(result["protocolVersion"])
+        else:
+            print(json.dumps(tools_ok(result), indent=2, ensure_ascii=False))
+    except McpError as e:
+        print("error: " + str(e).replace(key, "[key]") if key else "error: %s" % e, file=sys.stderr)
+        return 1
+    return 0
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--parse":
+        return parse_mode(sys.argv[2:])
     key = os.environ.get("PAUHU_DEV_KEY", "")
     if key and not KEY_RE.fullmatch(key):
-        print("error: PAUHU_DEV_KEY has characters that cannot go in a header. " + KEY_HELP, file=sys.stderr)
+        print("error: PAUHU_DEV_KEY may only hold letters, digits and . _ ~ + = - . " + KEY_HELP, file=sys.stderr)
         return 2
     url = os.environ.get("PAUHU_MCP_URL") or ENDPOINT
     if url != ENDPOINT and not re.match(r"http://localhost:\d+/", url):
