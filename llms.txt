@@ -5,6 +5,7 @@
 - [Developer key](https://api.pauhu.dev/v1/dev/github/start): sign in with GitHub; free, 90 days, 50 requests a day, at most 5 a minute
 - [AGENTS.md](AGENTS.md): instructions for AI agents
 - [server.json](server.json): MCP remote server
-- [Skill](skills/pauhu-developer-key/SKILL.md)
+- [Skill: developer key](skills/pauhu-developer-key/SKILL.md)
+- [Skill: CNSA 2.0 migration](skills/cnsa2-migration/SKILL.md): move TLS, SSH, VPN, signing, hashing and encryption at rest to CNSA 2.0 with a tested rollback
 
 Copyright © 2026 Pauhu Ltd. Written and maintained by Pauhu Ltd.
