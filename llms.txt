@@ -1,11 +1,13 @@
 # Pauhu Post-Quantum Cryptography
 
-> Proposed: post-quantum key encapsulation and signatures through an open library. Nothing here is a finished cryptographic product; read the status in AGENTS.md before use. Reading is free; tool listing works without a key; answers require a free Pauhu developer key.
+> Works today: a CNSA 2.0 migration skill, server upgrade recipes and a tested live check that reads back whether your hosts negotiate a hybrid post-quantum key exchange. Also a small library for ML-KEM-1024 and ML-DSA-87 (the CNSA 2.0 algorithms), built on an audited open library and tested against NIST's published test vectors. Reading is free; tool listing works without a key; answers require a free Pauhu developer key.
 
 - [Developer key](https://api.pauhu.dev/v1/dev/github/start): sign in with GitHub; free, 90 days, 50 requests a day, at most 5 a minute
 - [AGENTS.md](AGENTS.md): instructions for AI agents
 - [server.json](server.json): MCP remote server
 - [Skill: developer key](skills/pauhu-developer-key/SKILL.md)
 - [Skill: CNSA 2.0 migration](skills/cnsa2-migration/SKILL.md): move TLS, SSH, VPN, signing, hashing and encryption at rest to CNSA 2.0 with a tested rollback
+- [Server recipes](skills/cnsa2-migration/servers.md): hybrid post-quantum TLS and SSH on Caddy, nginx, Apache, HAProxy, CDNs, OpenSSH
+- [Live check](tools/pq_tls_check.sh): prints PQ_TLS=MET when every host negotiates an ML-KEM hybrid
 
 Copyright © 2026 Pauhu Ltd. Written and maintained by Pauhu Ltd.

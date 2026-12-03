@@ -1,13 +1,13 @@
 # Pauhu Post-Quantum Cryptography
 
-Proposed: post-quantum key encapsulation and signatures through an open library. Nothing here is a finished cryptographic product; read the status in AGENTS.md before use.
+Works today: a CNSA 2.0 migration skill, server upgrade recipes and a tested live check that reads back whether your hosts negotiate a hybrid post-quantum key exchange. Also a small library for ML-KEM-1024 and ML-DSA-87 (the CNSA 2.0 algorithms), built on an audited open library and tested against NIST's published test vectors.
 
 **Reading this repository is free. Listing the backend's tools works without a key; getting answers needs a free Pauhu developer key.** Get a free Pauhu developer key by signing in with GitHub at https://api.pauhu.dev/v1/dev/github/start (terms: https://pauhu.dev/developer-terms/) (valid 90 days, 50 requests a day reset 00:00 UTC, at most 5 a minute). Requests go to the Pauhu demo backend; without a key you can list tools but get no answers.
 
 - AI assistants: read [AGENTS.md](AGENTS.md).
 - MCP clients: [server.json](server.json) (remote, header `Authorization: Bearer <key>`).
 
-Status: proposed. Licence: Apache-2.0.
+Status: skill, recipes, live check and library work today and are tested; not FIPS 140-3 validated. Licence: Apache-2.0.
 
 Copyright © 2026 Pauhu Ltd. Written and maintained by Pauhu Ltd.
 
@@ -31,9 +31,26 @@ For developers preparing AI applications and devices for post-quantum cryptograp
 - `pauhu_search`: Search reference material.
 - `fetch`: Retrieve source material.
 
+## Library: ML-KEM-1024 and ML-DSA-87
+
+```js
+import { kem, sig } from '@pauhu/post-quantum-cryptography';
+const { publicKey, secretKey } = kem.keygen();
+const { cipherText, sharedSecret } = kem.encapsulate(publicKey);   // send cipherText
+kem.decapsulate(cipherText, secretKey);                            // same sharedSecret
+const message = new TextEncoder().encode('order 42');
+const keys = sig.keygen();
+const s = sig.sign(message, keys.secretKey, { context: 'receipts' });
+sig.verify(s, message, keys.publicKey, { context: 'receipts' });  // true
+```
+
+[lib/pqc.mjs](lib/pqc.mjs) checks every input size against FIPS 203 and FIPS 204 and adds no cryptography of its own. `npm test` runs the size and behaviour tests plus known-answer tests from NIST ACVP ([tests/vectors/acvp-cnsa2.json](tests/vectors/acvp-cnsa2.json), with the source file hashes). For ML-KEM use, derive your session key from the shared secret; never reuse a secret key across trust domains.
+
 ## Skill: CNSA 2.0 migration
 
 [skills/cnsa2-migration/SKILL.md](skills/cnsa2-migration/SKILL.md) is an agent skill (Apache-2.0) for moving a system's cryptography to the NSA CNSA 2.0 suite one component at a time: inventory first, a tested rollback for every change, and a live readback before anything is called done. It covers TLS, SSH, VPN, code signing, hashing and encryption at rest. Copy the folder into your assistant's skills directory, or point your assistant at the file.
+
+**Upgrade your sites today.** [skills/cnsa2-migration/servers.md](skills/cnsa2-migration/servers.md) has step-by-step recipes for a hybrid post-quantum key exchange on Caddy, nginx, Apache, HAProxy, CDNs and OpenSSH, each with a rollback. [tools/pq_tls_check.sh](tools/pq_tls_check.sh) reads back what your live hosts actually negotiate: `tools/pq_tls_check.sh example.org` prints `PQ_TLS=MISS` before the change and `PQ_TLS=MET` after. It needs OpenSSL 3.5 or newer and sends no data beyond a TLS handshake.
 
 ## Example
 
@@ -58,10 +75,9 @@ Arguments are illustrative; run quickstart to see each tool's schema.
 ## Limits
 
 - Free developer key: 50 requests a day.
-- Cryptographic implementation is proposed.
+- The library wraps @noble/post-quantum (MIT, audited). It is tested against NIST ACVP vectors but is not a FIPS 140-3 validated module.
 - The migration skill is guidance; it changes nothing on your systems by itself.
-- Does not generate or manage cryptographic keys.
-- Does not encrypt or sign data.
+- The library generates keys, encapsulates and signs locally in your process. It does not store or manage keys and is not a hosted service.
 - Does not certify cryptographic implementations.
 
 ## The Pauhu Menu

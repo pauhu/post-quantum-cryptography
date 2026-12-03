@@ -4,7 +4,7 @@ Instructions for AI agents, coding assistants and automated readers of this repo
 
 ## What This Repository Is
 
-Proposed: post-quantum key encapsulation and signatures through an open library. Nothing here is a finished cryptographic product; read the status in AGENTS.md before use. It holds instructions, small example clients and a CNSA 2.0 migration skill only. Nothing here produces a result on its own.
+Works today: a CNSA 2.0 migration skill, server upgrade recipes and a tested live check that reads back whether your hosts negotiate a hybrid post-quantum key exchange. Also a small library for ML-KEM-1024 and ML-DSA-87 (the CNSA 2.0 algorithms), built on an audited open library and tested against NIST's published test vectors. It holds instructions, small example clients and a CNSA 2.0 migration skill only. Nothing here produces a result on its own.
 
 ## Access
 
