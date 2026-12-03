@@ -7,7 +7,7 @@ Works today: a CNSA 2.0 migration skill, server upgrade recipes and a tested liv
 - AI assistants: read [AGENTS.md](AGENTS.md).
 - MCP clients: [server.json](server.json) (remote, header `Authorization: Bearer <key>`).
 
-Status: skill, recipes, live check and library work today and are tested. For FIPS 140-3, [fips/](fips/README.md) builds and checks the validated AWS-LC module (CMVP certificate #5595) and runs ML-KEM-1024 and ML-DSA-87 in approved mode. This repository itself is not validated. Licence: Apache-2.0.
+Status: skill, recipes, live check and library work today and are tested. For FIPS 140-3, [fips/](fips/README.md) builds and checks the validated AWS-LC module (CMVP certificate #5595) and runs ML-KEM-1024 and ML-DSA-87 in approved mode; certificate coverage applies on the operating environments the certificate lists, built as its Security Policy says. This repository itself is not validated. Licence: Apache-2.0.
 
 Copyright © 2026 Pauhu Ltd. Written and maintained by Pauhu Ltd.
 

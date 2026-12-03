@@ -14,7 +14,9 @@ Checks:
   MLKEM_TIMING      decaps of valid vs invalid ciphertexts: Welch t below 10
                     (a dudect-style screen; passing it does not prove constant time)
 """
+import hashlib
 import json
+import os
 import random
 import statistics
 import sys
@@ -24,7 +26,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pqc_fips  # noqa: E402
 
-VECTORS = Path(__import__("os").environ.get("PQC_VECTORS") or Path(__file__).resolve().parent.parent / "tests" / "vectors" / "acvp-cnsa2.json")
+VECTORS = Path(os.environ.get("PQC_VECTORS") or Path(__file__).resolve().parent.parent / "tests" / "vectors" / "acvp-cnsa2.json")
+VECTORS_SHA256 = "a186a359e649275cb949b3fa2f8b11745a00635ee157fa570611dc488f5cf0b7"
+DECAP_CASES, DECAP_REJECT_CASES = 5, 2
 
 
 def line(name, ok, why=""):
@@ -41,15 +45,16 @@ def main(lib):
         print("PQC_BENCH=MISS")
         return 1
     try:
-        vec = json.loads(VECTORS.read_text())
-        ok, n = True, 0
-        for v in vec["kemDecap"]:
+        raw = VECTORS.read_bytes()
+        pinned = hashlib.sha256(raw).hexdigest() == VECTORS_SHA256
+        cases = json.loads(raw)["kemDecap"]
+        ok = len(cases) == DECAP_CASES and all(len(v["dk"]) == 2 * 3168 for v in cases)
+        ok &= sum(not v["testPassed"] for v in cases) == DECAP_REJECT_CASES
+        for v in cases:
             dk, c, k = (bytes.fromhex(v[x]) for x in ("dk", "c", "k"))
-            if len(dk) != 3168:
-                continue
             ok &= m.mlkem1024_decaps(dk, c) == k
-            n += 1
-        results.append(line("ACVP_MLKEM_DECAP", ok and n > 0, f"secret_mismatch_or_no_vectors_n={n}"))
+        results.append(line("ACVP_MLKEM_DECAP", pinned and ok,
+                            "vector_file_not_pinned" if not pinned else "secret_mismatch_or_case_count"))
 
         pk, sk = m.mlkem1024_keygen()
         tamper_ok = True
@@ -81,13 +86,15 @@ def main(lib):
         a = [x for x in a if x < cut]
         b = [x for x in b if x < cut]
         se = (statistics.variance(a) / len(a) + statistics.variance(b) / len(b)) ** 0.5
-        t = abs(statistics.mean(a) - statistics.mean(b)) / se if se else 0.0
-        results.append(line("MLKEM_TIMING", t < 10, f"welch_t={t:.1f}"))
-        print(f"MLKEM_TIMING_T={t:.2f}")
+        t = abs(statistics.mean(a) - statistics.mean(b)) / se if se else float("inf")
+        results.append(line("MLKEM_TIMING", se > 0 and t < 10, f"welch_t={t:.1f}"))
+        print(f"MLKEM_TIMING_T={t:.2f} n_valid={len(a)} n_invalid={len(b)}")
 
         results.append(line("APPROVED_MODE", True))
     except pqc_fips.NotApproved as e:
         results.append(line("APPROVED_MODE", False, str(e).replace(" ", "_")))
+    except (pqc_fips.FipsModuleError, KeyError, ValueError, OSError) as e:
+        results.append(line("BENCH_RUN", False, type(e).__name__ + ":" + str(e).replace(" ", "_")))
     print("PQC_BENCH=" + ("MET" if results and all(results) else "MISS"))
     return 0 if results and all(results) else 1
 

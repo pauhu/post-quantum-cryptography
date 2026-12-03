@@ -27,6 +27,7 @@ class NotApproved(FipsModuleError):
 
 class Module:
     def __init__(self, path, expected_version=VALIDATED_VERSION):
+        path = os.path.abspath(path)
         if not os.path.isfile(path):
             raise FipsModuleError(f"module library not found: {path}")
         lib = ctypes.CDLL(path)
@@ -74,6 +75,8 @@ class Module:
             raise FipsModuleError("module is not in FIPS mode")
 
     def _approved(self, fn, *args):
+        # A failed call never returns a result: callers raise on rc != 1, except
+        # verify, where rc 0 means "signature invalid" and gives False.
         before = self._lib.FIPS_service_indicator_before_call()
         rc = fn(*args)
         after = self._lib.FIPS_service_indicator_after_call()
