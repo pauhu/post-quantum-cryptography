@@ -31,6 +31,10 @@ For developers preparing AI applications and devices for post-quantum cryptograp
 - `pauhu_search`: Search reference material.
 - `fetch`: Retrieve source material.
 
+## Skill: CNSA 2.0 migration
+
+[skills/cnsa2-migration/SKILL.md](skills/cnsa2-migration/SKILL.md) is an agent skill (Apache-2.0) for moving a system's cryptography to the NSA CNSA 2.0 suite one component at a time: inventory first, a tested rollback for every change, and a live readback before anything is called done. It covers TLS, SSH, VPN, code signing, hashing and encryption at rest. Copy the folder into your assistant's skills directory, or point your assistant at the file.
+
 ## Example
 
 What is the difference between ML-KEM and ML-DSA, and when should each be used?
@@ -55,6 +59,7 @@ Arguments are illustrative; run quickstart to see each tool's schema.
 
 - Free developer key: 50 requests a day.
 - Cryptographic implementation is proposed.
+- The migration skill is guidance; it changes nothing on your systems by itself.
 - Does not generate or manage cryptographic keys.
 - Does not encrypt or sign data.
 - Does not certify cryptographic implementations.
