@@ -18,6 +18,7 @@ Proposed: post-quantum key encapsulation and signatures through an open library.
 - Listing tools needs no header. For answers send the header `Authorization: Bearer <developer key>`. Keep the key out of code, commits and logs.
 - The client accepts only keys of the form `pdev_` plus 32 to 256 letters, digits, `-` or `_`. It never rewrites output: if a reply contains the key it prints "reply contained your key; not shown" and exits 1.
 - Skill for agents: `skills/pauhu-developer-key/SKILL.md`.
+- Skill for agents: `skills/cnsa2-migration/SKILL.md` (move a system to CNSA 2.0 with rollback).
 
 ## Do Not
 
