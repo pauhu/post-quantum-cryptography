@@ -7,7 +7,7 @@ Works today: a CNSA 2.0 migration skill, server upgrade recipes and a tested liv
 - AI assistants: read [AGENTS.md](AGENTS.md).
 - MCP clients: [server.json](server.json) (remote, header `Authorization: Bearer <key>`).
 
-Status: skill, recipes, live check and library work today and are tested; not FIPS 140-3 validated. Licence: Apache-2.0.
+Status: skill, recipes, live check and library work today and are tested. For FIPS 140-3, [fips/](fips/README.md) builds and checks the validated AWS-LC module (CMVP certificate #5595) and runs ML-KEM-1024 and ML-DSA-87 in approved mode. This repository itself is not validated. Licence: Apache-2.0.
 
 Copyright © 2026 Pauhu Ltd. Written and maintained by Pauhu Ltd.
 
@@ -23,7 +23,7 @@ Tests: `python3 -m pytest tests` runs all three examples against a local fake se
 
 ## What It Does
 
-For developers preparing AI applications and devices for post-quantum cryptography. It focuses on key encapsulation and digital signatures. Users can ask about cryptographic standards and implementation requirements. An implementation based on an open cryptographic library is proposed.
+For developers preparing AI applications and devices for post-quantum cryptography. It focuses on key encapsulation and digital signatures. Users can ask about cryptographic standards and implementation requirements. It includes a small ML-KEM-1024 and ML-DSA-87 library tested against NIST vectors, and a FIPS 140-3 mode built on a validated module.
 
 ## Backend Tools It Uses
 

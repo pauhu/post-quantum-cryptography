@@ -1,6 +1,6 @@
 {
   "name": "@pauhu/post-quantum-cryptography",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "CNSA 2.0 key encapsulation (ML-KEM-1024) and signatures (ML-DSA-87) over an audited open library.",
   "license": "Apache-2.0",
   "type": "module",
